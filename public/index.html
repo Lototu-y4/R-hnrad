@@ -145,6 +145,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ticker li.f{background:color-mix(in srgb,var(--red) 18%,var(--panel))}
 .ticker li.s{background:color-mix(in srgb,var(--blue) 18%,var(--panel));font-weight:600}
 tr.me td{background:color-mix(in srgb,var(--red) 14%,transparent);font-weight:600}
+tr.gh td{background:color-mix(in srgb,var(--blue) 12%,transparent)}
 .rank{max-height:300px;overflow:auto;margin-top:12px}
 .ring{fill:none;stroke:var(--steel)}
 .ring.back{stroke:var(--steel2)}
@@ -172,6 +173,7 @@ tr.me td{background:color-mix(in srgb,var(--red) 14%,transparent);font-weight:60
   <div class="hs"><span id="hPhase">Planungsphase</span><b id="hWeek"></b></div>
   <div class="hs"><span>Kontostand</span><b id="hMoney"></b></div>
   <div class="hs"><span class="t" data-tip="" id="hPresL" tabindex="0">Prestige</span><b id="hPres"></b><span class="pb"><i id="hPresBar"></i></span></div>
+  <div class="hs"><span>Mehrspieler</span><b id="hNet">offline</b></div>
   <button class="pri" id="next">Nächste Woche ›</button>
 </header>
 <nav class="tabs" id="tabs" role="tablist">
@@ -186,26 +188,46 @@ tr.me td{background:color-mix(in srgb,var(--red) 14%,transparent);font-weight:60
 <div id="tip" class="tip" role="tooltip" hidden></div>
 <script>
 {
-const KEY='rhoenrad-vm-v1',SEASON=24,MAXK=12,MAXSLOT=5;
+// ?p=2 in der Adresse = zweiter Spieler im selben Browser (zum Testen)
+const SUF=(new URLSearchParams(location.search).get('p')||'').replace(/\W/g,'').slice(0,8);
+const KEY='rhoenrad-vm-v1'+(SUF?'-'+SUF:''),SEASON=24,MAXK=12,MAXSLOT=5;
 const DIS={gerade:'Gerade',spirale:'Spirale',sprung:'Sprung'};
-const TRN={'':'—',gerade:'Gerade',spirale:'Spirale',sprung:'Sprung',kond:'Kondition'};
+const TRN={'':'—',gerade:'Gerade',spirale:'Spirale',sprung:'Sprung',kond:'Kondition',massage:'Massage'};
+const MASSAGE_FEE=25;
 const ELEM={
  gerade:[['Rollen',.4,0],['Brücke',.8,15],['Handstand im Rad',1.2,30],['Überschlag vorwärts',1.7,45],['Freier Überschlag',2.3,62],['Freiflug-Kombination',3.0,80]],
  spirale:[['Kleine Spirale',.5,0],['Grosse Spirale',1.0,20],['Spirale einhändig',1.6,40],['Spirale ohne Hände',2.2,60],['Spirale mit Drehung',2.9,80]],
  sprung:[['Hocke',1.0,0],['Grätsche',1.6,20],['Bücke',2.2,40],['Salto rückwärts',3.0,60],['Salto mit Schraube',3.8,80]]};
 const KMAX={gerade:5,spirale:5,sprung:2};
 const SLOTN=['Mo 18–20','Mi 18–20','Fr 17–19','Sa 9–11','Do 19–21'];
+// Saisonkalender: verschiedene Wettkämpfe über die Saison verteilt, alle offen (keine Qualifikation).
+// d:'mk' = Mehrkampf: Gerade, Spirale und Sprung werden geturnt und zusammengezählt.
 const CAL=[
- {w:3,n:'Regio-Cup Ost',lv:0,d:'gerade'},{w:6,n:'Regio-Cup Mitte',lv:0,d:'spirale'},{w:9,n:'Regio-Cup West',lv:0,d:'sprung'},{w:12,n:'Regio-Final',lv:0,d:'gerade'},
- {w:16,n:'Nationale Meisterschaft',lv:1,d:'gerade'},{w:17,n:'Nationale Meisterschaft',lv:1,d:'sprung'},{w:18,n:'Nationale Meisterschaft',lv:1,d:'spirale'},
- {w:22,n:'Weltmeisterschaft',lv:2,d:'gerade'},{w:23,n:'Weltmeisterschaft',lv:2,d:'spirale'},{w:24,n:'Weltmeisterschaft',lv:2,d:'sprung'}];
-const LV=[{n:'Regional',fee:40,field:9,f:.45,pz:[300,200,100],pw:1,press:1},{n:'National',fee:120,field:13,f:.6,pz:[1200,800,500],pw:2.5,press:1.08},{n:'WM',fee:400,field:17,f:.74,pz:[6000,3500,2000],pw:5,press:1.16}];
+ {id:'hallen-cup',w:2,n:'Hallen-Cup',lv:0,d:'gerade'},
+ {id:'fruehlings-mk',w:4,n:'Frühlings-Mehrkampf',lv:0,d:'mk'},
+ {id:'spiralen-trophy',w:6,n:'Spiralen-Trophy',lv:0,d:'spirale'},
+ {id:'sprung-gala',w:8,n:'Sprung-Gala',lv:1,d:'sprung'},
+ {id:'regio-cup',w:10,n:'Regio-Cup',lv:0,d:'gerade'},
+ {id:'nationaler-mk',w:11,n:'Nationaler Mehrkampf',lv:1,d:'mk'},
+ {id:'spiralen-masters',w:13,n:'Spiralen-Masters',lv:1,d:'spirale'},
+ {id:'grand-prix',w:15,n:'Grand Prix',lv:2,d:'gerade'},
+ {id:'sommer-mk',w:17,n:'Sommer-Mehrkampf',lv:0,d:'mk'},
+ {id:'sprung-cup',w:19,n:'Sprung-Cup',lv:0,d:'sprung'},
+ {id:'nationale-meisterschaft',w:21,n:'Nationale Meisterschaft',lv:1,d:'mk'},
+ {id:'weltcup-final',w:23,n:'Weltcup-Final',lv:2,d:'mk'}];
+const LV=[{n:'Regional',fee:40,field:9,f:.45,pz:[300,200,100],pw:1,press:1},{n:'National',fee:120,field:13,f:.6,pz:[1200,800,500],pw:2.5,press:1.08},{n:'International',fee:400,field:17,f:.74,pz:[6000,3500,2000],pw:5,press:1.16}];
+const dsOf=c=>c.d==='mk'?['gerade','spirale','sprung']:[c.d]; // Disziplinen eines Wettkampfs
+const dn=c=>c.d==='mk'?'Mehrkampf':DIS[c.d];
+const totOf=c=>dsOf(c).reduce((t,d)=>t+maxD(d)+10,0); // Höchstpunktzahl
+const MKF=c=>c.d==='mk'?1.5:1; // Mehrkampf: 1.5-faches Startgeld
 const QN=['Standard','Verein','Profi'],QP=[1800,2600,3600];
 const TIP={
 gerade:'Gerade: Das Rad rollt auf beiden Reifen geradeaus. Man steht in Bindungen oder turnt frei Elemente wie Brücke oder Überschlag.',
 spirale:'Spirale: Das Rad kippt und kreiselt auf nur einem Reifen, wie eine ausrollende Münze. Je flacher der Winkel, desto schwieriger.',
 sprung:'Sprung: Anlaufen, das Rad anstossen, aufspringen und über das rollende Rad einen Sprung turnen (z. B. Hocke oder Salto).',
 kond:'Kondition: Kraft- und Ausdauertraining ohne Rad. Steigert Ausdauer und Körperspannung, kostet aber Frische.',
+massage:'Massage: Statt zu trainieren gibt es eine Massage. Frische +12 und Moral +5, kein Fortschritt. Braucht kein Rad und keinen Trainingsplatz. Kostet CHF 25.',
+mk:'Mehrkampf: Alle drei Disziplinen werden nacheinander geturnt, die Punkte werden zusammengezählt. Startgeld × 1.5.',
 D:'Difficulty (D-Note): Summe der Schwierigkeitswerte der gezeigten Elemente. Mehr Schwierigkeit bringt mehr Punkte, aber mehr Sturzrisiko.',
 E:'Execution (E-Note): Ausführung von 0 bis 10. Abzüge für unsaubere Haltung, Wackler, unpassendes Rad oder Müdigkeit.',
 fall:'Sturzabzug: Pro Sturz 1.0 Punkt Abzug, und das gestürzte Element zählt nur halb.',
@@ -228,7 +250,9 @@ const VN=['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienn
 const NN=['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler'];
 const CLUBS=['TV Aarbrugg','RRV Seeland','TSV Bergtal','Rhönrad Riva','TV Hinterau','RSC Lindenfeld','TV Oberwil-Matt','RRC Talwies','STV Rossegg'];
 const NAT=['GER','SUI','NED','AUT','BEL','DEN','JPN','USA','ITA','FRA'];
-const SPN=[['Bäckerei Sonnenberg',0],['Garage Lindenhof',0],['Velo Frei',0],['Käserei Hubel',5],['Sanitär Wyss AG',10],['Sportshop Kurve',15],['Regionalbank Talacker',30],['Bergbahnen Hochmatt',45],['Energie Seeland',60],['Uhrenmanufaktur Aarwald',80]];
+// Jeder Sponsor existiert im Mehrspieler nur einmal: wer ihn unter Vertrag hat, blockiert ihn für alle anderen.
+const SPN=[['Bäckerei Sonnenberg',0],['Garage Lindenhof',0],['Velo Frei',0],['Metzgerei Rüegg',0],['Coiffeur Schnittpunkt',0],['Blumen Margrit',0],['Pizzeria Bellavista',3],['Käserei Hubel',5],['Malerei Farbtupf',5],['Schreinerei Holzwurm',8],['Sanitär Wyss AG',10],['Drogerie Kamille',10],['Optik Weitblick',12],['Sportshop Kurve',15],['Elektro Funke',18],['Gasthof Sternen',20],['Physio Bewegt',22],['Treuhand Zahlenwerk',25],['Regionalbank Talacker',30],['Autohaus Seeblick',35],['Versicherung Obhut',40],['Bergbahnen Hochmatt',45],['Brauerei Hopfenberg',50],['Energie Seeland',60],['Mineralwasser Alpquell',70],['Uhrenmanufaktur Aarwald',80]];
+const CO_PRES=[0,0,25,55]; // nötiges Prestige für Trainer der Stufe 1/2/3 auf dem gemeinsamen Markt
 
 const $=q=>document.querySelector(q);
 const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
@@ -244,13 +268,59 @@ const tip=(k,l)=>`<span class="t" tabindex="0" data-tip="${esc(TIP[k])}">${l}</s
 const bar=(v,c='')=>`<span class="bar"><i class="${c}" style="width:${clamp(v)}%"></i></span>`;
 const nm=()=>pick(VN)+' '+pick(NN);
 
-let S=null,tab='uebersicht',selW=null,m0=0,wrep=[],timer=null,live=null;
+let S=null,tab='uebersicht',selW=null,m0=0,wrep=[],timer=null,live=null,busy=false;
+
+/* ---------- Mehrspieler: Verbindung zum Backend (worker/index.js) ----------
+   Ohne Server (z. B. Datei direkt geöffnet) läuft das Spiel wie bisher als Einzelspieler. */
+const NET={on:false,pid:null,taken:new Set(),coaches:[],clubs:0};
+function netPid(){
+ const k='rhoenrad-pid'+(SUF?'-'+SUF:'');let p=null;
+ try{p=localStorage.getItem(k)}catch(e){}
+ if(!p){p=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));try{localStorage.setItem(k,p)}catch(e){}}
+ return p;
+}
+async function api(path,body,ms=5000){
+ const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);
+ try{
+  const url='api/'+path+(body?'':(path.includes('?')?'&':'?')+'pid='+encodeURIComponent(NET.pid));
+  const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify({pid:NET.pid,...body}):undefined,signal:ac.signal});
+  const j=await r.json().catch(()=>({}));return {...j,ok:r.ok&&j.ok!==false,status:r.status};
+ }catch(e){return {ok:false,status:0}}finally{clearTimeout(t)}
+}
+function setMarket(r){
+ if(!r.ok)return;NET.taken=new Set(r.taken||[]);NET.coaches=r.coaches||[];NET.clubs=r.clubs||0;
+ if(S)S.offers.sp=S.offers.sp.filter(p=>!NET.taken.has(p.n));
+ // Turnerinnen und Turner, die von einem anderen Verein zu uns wechseln wollen
+ if(S&&Array.isArray(r.inbox)&&r.inbox.length){
+  r.inbox.forEach(t=>{const a=cleanAth(t.a||{});S.events.push({type:'talent',t:'Vereinswechsel',a,src:`${a.n} ist beim Verein «${String(t.from||'?').slice(0,40)}» unzufrieden und möchte zu euch wechseln.`})});
+  save();setTimeout(nextEvent,0);
+ }
+}
+// Das Spiel läuft nur mit Verbindung zum Server. Ohne Verbindung blockiert dieses Fenster.
+function offlineModal(){
+ const file=location.protocol==='file:';
+ modal(`<h2>Keine Verbindung zum Server</h2><p>${file?'Das Spiel muss über die Server-Adresse geöffnet werden (z. B. https://rhoenrad.….workers.dev), nicht als Datei.':'Der Rhönrad-Vereinsmanager läuft nur online. Prüfe deine Internetverbindung und versuche es nochmals. Dein Spielstand bleibt erhalten.'}</p>${file?'':'<div class="btns"><button class="blue" data-act="netretry">Erneut verbinden</button></div>'}`);
+}
+async function netInit(){
+ NET.pid=netPid();
+ if(location.protocol==='file:'){offlineModal();return}
+ const r=await api('hello',{club:S.club,hold:{sponsors:S.sponsors.filter(p=>!p.own).map(p=>p.n),coaches:S.coaches.filter(c=>typeof c.id==='string').map(c=>c.id)}});
+ if(!r.ok){NET.on=false;netBadge();offlineModal();return}
+ NET.on=true;$('#modal').hidden=true;setMarket(r);save();render();
+ if(S.over){gameOver();return}
+ if(S.club==='RRV Schulhaus Matte')modal(`<h2>Willkommen im Mehrspieler</h2><p>Deine Turnerinnen und Turner treten an Wettkämpfen gegen die anderen Vereine an. Wie soll dein Verein heissen, damit man ihn in den Ranglisten erkennt?</p><p><label>Vereinsname <input type="text" id="clubn" maxlength="40" placeholder="z. B. TV Sonnenhalde"></label></p><div class="btns"><button class="blue" data-act="rename-m">Speichern</button><button data-act="close">Später</button></div>`);
+ else nextEvent();
+}
+async function refreshMarket(){if(!NET.on)return;setMarket(await api('market'));if(tab==='verein'&&$('#modal').hidden)render();netBadge()}
+function netBadge(){const b=$('#hNet');if(b)b.textContent=NET.on?`online · ${NET.clubs} Verein${NET.clubs===1?'':'e'}`:'offline'}
+const netRelease=(kind,id)=>{if(NET.on)api('release',{kind,id})};
+function msg(t,x){modal(`<h2>${t}</h2><p>${x}</p><div class="btns"><button class="blue" data-act="close">OK</button></div>`)}
 
 function mkAth(age,lvl){
  const kid=age<17,h=kid?Math.round(128+(age-9)*6.5+rnd(-4,4)):rint(156,186),b=6+lvl*28;
  const sk={gerade:b+rnd(0,16),spirale:b+rnd(0,14),sprung:b+rnd(-4,10)};
  for(const k in sk)sk[k]=Math.round(clamp(sk[k]));
- return {id:S.nid++,n:nm(),age,h,gr:kid?+rnd(4,7).toFixed(1):0,tal:+(.85+lvl*.35+rnd(0,.1)).toFixed(2),sk,ten:Math.round(18+lvl*30+rnd(0,15)),nerv:Math.round(25+lvl*15+rnd(0,30)),aus:Math.round(30+rnd(0,20)),fit:85,mor:70,wid:null,inj:0,starts:0,best:0};
+ return {id:S.nid++,n:nm(),age,h,gr:kid?+rnd(4,7).toFixed(1):0,tal:+(.85+lvl*.35+rnd(0,.1)).toFixed(2),sk,ten:Math.round(18+lvl*30+rnd(0,15)),nerv:Math.round(25+lvl*15+rnd(0,30)),aus:Math.round(30+rnd(0,20)),fit:85,mor:70,wid:null,inj:0,starts:0,best:0,seasons:0};
 }
 const ath=id=>S.athletes.find(a=>a.id===id);
 const wheelOf=a=>S.wheels.find(w=>w.id===a.wid&&w.cond>0);
@@ -269,27 +339,26 @@ function elState(a,d,i){const r=ELEM[d][i][2],s=a.sk[d];return s>=r?'ok':s>=r-15
 const ideal=a=>Math.round((a.h+45)/5)*5;
 
 function newGame(){
- S={v:1,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Bäckerei Sonnenberg',pw:90,left:18}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},ql:0,log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
- S.coaches.push({id:S.nid++,n:'Ruth Gerber',lv:1,foc:'all',sal:0});
+ S={v:2,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Gönnerverein Matte',pw:90,left:18,own:true}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
+ S.coaches.push({id:S.nid++,n:nm(),lv:1,foc:'all',sal:0});
  [[190,1,72],[205,1,86],[220,1,64]].forEach(([z,q,c])=>S.wheels.push({id:S.nid++,size:z,q,cond:c}));
  [11,13,14,16,23].forEach((age,i)=>S.athletes.push(mkAth(age,i===4?.35:.1)));
  S.athletes.forEach((a,i)=>{autoWheel(a);S.plan[a.id]=[i<3?'gerade':'',i>=2?'spirale':'','','',''];});
  genOffers();
- S.log=[{w:'Saison 1 · Woche 1',items:['Der Verein übernimmt die Schulsporthalle Matte: 5 Turnerinnen und Turner, 3 alte Räder, 2 Trainingsabende.','Erstes Ziel: der Regio-Cup Ost in Woche 3. Die Kür dafür stellst du unter «Wettkämpfe» zusammen.']}];
+ S.log=[{w:'Saison 1 · Woche 1',items:['Der Verein übernimmt die Schulsporthalle Matte: 5 Turnerinnen und Turner, 3 alte Räder, 2 Trainingsabende.','Erster Wettkampf: der Hallen-Cup in Woche 2. Die Kür dafür stellst du unter «Wettkämpfe» zusammen. Über die Saison verteilt gibt es Wettkämpfe in allen Disziplinen und Mehrkämpfe.']}];
 }
 function genOffers(){
  const P=S.prestige;
- S.offers.sp=shuffle(SPN.filter(([n,m])=>m<=P&&!S.sponsors.some(s=>s.n===n))).slice(0,3).map(([n,m])=>({n,pw:Math.round((50+m*3+P*2.2)*rnd(.8,1.2)/10)*10,left:rint(8,24)}));
- S.offers.co=[0,1,2].map(()=>{const lv=1+(Math.random()<P/80?1:0)+(Math.random()<P/160?1:0);return {id:S.nid++,n:nm(),lv,foc:pick(['all','gerade','spirale','sprung']),sal:lv===1?rint(6,10)*10:lv===2?rint(18,26)*10:rint(42,55)*10}});
-}
+ S.offers.sp=shuffle(SPN.filter(([n,m])=>m<=P&&!S.sponsors.some(s=>s.n===n)&&!NET.taken.has(n))).slice(0,3).map(([n,m])=>({n,pw:Math.round((50+m*3+P*2.2)*rnd(.8,1.2)/10)*10,left:rint(8,24)}));}
 function budget(){
  return {inc:[[`Mitgliederbeiträge (${S.athletes.length} × CHF 20)`,S.athletes.length*20],...S.sponsors.map(p=>['Sponsor '+p.n,p.pw])],
-  exp:[[`Hallenmiete (${S.slots} Slots × CHF 60)`,S.slots*60],...S.coaches.filter(c=>c.sal).map(c=>['Trainer '+c.n,c.sal]),[`Unterhalt Räder (${S.wheels.length} × CHF 8)`,S.wheels.length*8]]};
+  exp:[[`Hallenmiete (${S.slots} Slots × CHF 60)`,S.slots*60],...S.coaches.filter(c=>c.sal).map(c=>['Trainer '+c.n,c.sal]),[`Unterhalt Räder (${S.wheels.length} × CHF 8)`,S.wheels.length*8],...(massages()?[[`Massagen (${massages()} × CHF ${MASSAGE_FEE})`,massages()*MASSAGE_FEE]]:[])]};
 }
+// geplante Massagen dieser Woche (ohne Verletzte und gesperrten Slot)
+const massages=()=>S.athletes.reduce((t,a)=>t+(a.inj?0:(S.plan[a.id]||[]).slice(0,S.slots).filter((d,i)=>d==='massage'&&i!==S.blocked).length),0);
 const keyOf=c=>S.season+'-'+c.w;
 const compNow=()=>CAL.find(c=>c.w===S.week);
 const nextComp=()=>CAL.find(c=>c.w>=S.week);
-const eligible=c=>c.lv===0||(c.lv===1?(S.ql>=1||S.prestige>=40):S.ql>=2);
 const maxD=d=>ELEM[d].map(e=>e[1]).sort((a,b)=>b-a).slice(0,KMAX[d]).reduce((x,y)=>x+y,0);
 
 function fallP(a,d,i,tac,lv,stam=100){
@@ -310,37 +379,43 @@ function estE(a,d,el,tac){
  if(a.fit<50)e-=(50-a.fit)*.02;
  return clamp(e+(tac==='risk'?-.2:.4),0,10);
 }
-function simStarter(a,c,e){
- let stam=clamp(60+a.aus*.4+(a.fit-50)*.3,10,100),D=0,falls=0;const steps=[];
- e.el.forEach(i=>{
-  const p=fallP(a,c.d,i,e.tac,c.lv,stam),fell=Math.random()<p;
-  let d=ELEM[c.d][i][1]*(e.tac==='risk'?1.1:1);if(fell){falls++;d*=.5}
-  D+=d;stam=Math.max(0,stam-ELEM[c.d][i][1]*9*(1.4-a.aus/100));
-  steps.push({n:ELEM[c.d][i][0],d,fell,p,stam});
+// Eine Kür in einer Disziplin. Im Mehrkampf startet jede weitere Disziplin mit etwas weniger Ausdauer.
+function simPart(a,c,e,d,k){
+ let stam=clamp(60+a.aus*.4+(a.fit-50)*.3-k*8,10,100),D=0,falls=0;const steps=[],el=e.el[d]||[];
+ el.forEach(i=>{
+  const p=fallP(a,d,i,e.tac,c.lv,stam),fell=Math.random()<p;
+  let v=ELEM[d][i][1]*(e.tac==='risk'?1.1:1);if(fell){falls++;v*=.5}
+  D+=v;stam=Math.max(0,stam-ELEM[d][i][1]*9*(1.4-a.aus/100));
+  steps.push({n:ELEM[d][i][0],d:v,fell,p,stam});
  });
- const E=clamp(estE(a,c.d,e.el,e.tac)+rnd(-.35,.35)-falls*.3,0,10);
- return {aid:a.id,name:a.n,tac:e.tac,steps,D,E,falls,total:Math.max(0,D+E-falls)};
+ const E=clamp(estE(a,d,el,e.tac)+rnd(-.35,.35)-falls*.3,0,10);
+ return {d,steps,D,E,falls,total:Math.max(0,D+E-falls)};
 }
-function runComp(c,reg){
- const lv=LV[c.lv],tot=maxD(c.d)+10;
+function simStarter(a,c,e){
+ const parts=dsOf(c).map((d,k)=>simPart(a,c,e,d,k)),s=f=>parts.reduce((t,p)=>t+p[f],0);
+ return {aid:a.id,name:a.n,tac:e.tac,parts,D:s('D'),E:s('E'),falls:s('falls'),total:s('total')};
+}
+function runComp(c,reg,gh=[]){
+ const lv=LV[c.lv],tot=totOf(c);
  const ours=reg.map(e=>simStarter(ath(e.aid),c,e));
- const all=[];
- for(let i=0;i<lv.field;i++){const g=(Math.random()+Math.random()+Math.random()-1.5)/.5;all.push({n:c.lv===2?`${nm()} (${pick(NAT)})`:`${nm()} · ${pick(CLUBS)}`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
+ // Ergebnisse anderer Spieler ersetzen gleich viele computergesteuerte Gegner
+ const all=gh.map(g=>({n:`${g.n} · ${g.club}`,sc:g.t,me:false,gh:true}));
+ for(let i=0;i<Math.max(0,lv.field-gh.length);i++){const g=(Math.random()+Math.random()+Math.random()-1.5)/.5;all.push({n:c.lv===2?`${nm()} (${pick(NAT)})`:`${nm()} · ${pick(CLUBS)}`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
  ours.forEach(o=>all.push({n:`${o.name} · ${S.club}`,sc:o.total,me:true,o}));
  all.sort((x,y)=>y.sc-x.sc);all.forEach((r,i)=>{r.rank=i+1;if(r.o)r.o.rank=i+1});
- return {c,ours,all,n:all.length};
+ return {c,ours,all,n:all.length,ng:gh.length};
 }
 function applyComp(R){
  const c=R.c,lv=LV[c.lv];
- S.money-=R.ours.length*lv.fee;wrep.push(`Startgelder ${c.n} (${DIS[c.d]}): −${chf(R.ours.length*lv.fee)}`);
+ const fee=R.ours.length*lv.fee*MKF(c);
+ S.money-=fee;wrep.push(`Startgelder ${c.n} (${dn(c)}): −${chf(fee)}`);
  R.ours.forEach(o=>{
   const a=ath(o.aid);if(!a)return;const r=o.rank;
-  const prize=lv.pz[r-1]||0,pg=Math.round((r===1?6:r===2?4:r===3?3:r<=R.n/2?1:0)*lv.pw);
+  const prize=(lv.pz[r-1]||0)*MKF(c),pg=Math.round((r===1?6:r===2?4:r===3?3:r<=R.n/2?1:0)*lv.pw);
   S.money+=prize;S.prestige+=pg;
-  a.mor=clamp(a.mor+(r===1?15:r<=3?8:r<=R.n/2?3:-4)-(o.falls?3:0));a.fit=clamp(a.fit-15);a.starts++;a.best=Math.max(a.best,o.total);
+  a.mor=clamp(a.mor+(r===1?15:r<=3?8:r<=R.n/2?3:-4)-(o.falls?3:0));a.fit=clamp(a.fit-15);a.starts++;if(c.d!=='mk')a.best=Math.max(a.best,o.total);
   wrep.push(`${a.n}: Platz ${r} von ${R.n} mit ${f2(o.total)} Punkten${prize?` · Preisgeld ${chf(prize)}`:''}${pg?` · Prestige +${pg}`:''}`);
-  if(r<=3&&c.lv<2&&S.ql<c.lv+1){S.ql=c.lv+1;wrep.push(c.lv===0?'Qualifiziert für die Nationalen Meisterschaften!':'Qualifiziert für die Weltmeisterschaft!')}
-  if(c.lv===2&&r===1){S.champ++;S.events.push({type:'info',t:'Weltmeistertitel!',x:`${a.n} gewinnt WM-Gold in der Disziplin ${DIS[c.d]}. Aus der Schulsporthalle an die Weltspitze: Der Verein hat sein grosses Ziel erreicht. Du kannst weiterspielen und den Titel verteidigen.`})}
+  if(c.lv===2&&r===1){S.champ++;S.events.push({type:'info',t:`Sieg am ${c.n}!`,x:`${a.n} gewinnt den ${c.n} (${dn(c)}) gegen die internationale Spitze. Aus der Schulsporthalle an die Weltspitze!`})}
  });
  const best=R.ours.reduce((b,o)=>o.rank<b.rank?o:b);
  S.res[keyOf(c)]={rank:best.rank,n:R.n,who:best.name,sc:best.total};
@@ -350,12 +425,13 @@ function trainWeek(rep){
  const cap=capacity(),sess={};S.athletes.forEach(a=>sess[a.id]=[]);
  for(let i=0;i<S.slots;i++){
   if(i===S.blocked)continue;let used=0;
-  S.athletes.forEach(a=>{const d=(S.plan[a.id]||[])[i];if(!d||a.inj)return;if(used>=cap)return;used++;sess[a.id].push(d)});
+  S.athletes.forEach(a=>{const d=(S.plan[a.id]||[])[i];if(!d||a.inj)return;if(d!=='massage'){if(used>=cap)return;used++}sess[a.id].push(d)});
  }
  S.athletes.forEach(a=>{
   if(a.inj){a.inj--;a.fit=clamp(a.fit+20);if(!a.inj)rep.push(`${a.n} ist wieder gesund und kann trainieren.`);return}
   const L=sess[a.id],w=wheelOf(a),st=fitInfo(a).st;
   for(const d of L){
+   if(d==='massage'){a.fit=clamp(a.fit+12);a.mor=clamp(a.mor+5);continue}
    const cb=coachB(d),mf=.75+a.mor/200,ff=a.fit<30?.6:1;
    if(d==='kond'){a.aus=clamp(a.aus+2.6*cb*mf);a.ten=clamp(a.ten+.7*cb);a.fit-=4}
    else{
@@ -366,12 +442,13 @@ function trainWeek(rep){
     if(now.length>before)rep.push(`${a.n} beherrscht jetzt «${now[now.length-1][0]}» (${DIS[d]}).`);
    }
    a.fit=clamp(a.fit-11);
-   if(w)w.cond=Math.max(0,w.cond-((4-w.q)*.9+.6));
+   if(w&&d!=='kond')w.cond=Math.max(0,w.cond-((4-w.q)*.4+.3)); // Verschleiss pro Einheit am Rad
    const p=.006+st*.015+(a.fit<25?.04:0)+(w&&w.cond<25?.03:0);
    if(Math.random()<p){a.inj=rint(1,3);rep.push(`Verletzung: ${a.n} fällt ${a.inj} Woche${a.inj>1?'n':''} aus${st?' (Rad passt nicht)':''}.`);break}
   }
   a.fit=clamp(a.fit+22);
-  if(L.length===0&&!a.inj)a.mor=clamp(a.mor-3);else if(L.length>=3)a.mor=clamp(a.mor-3);else a.mor=clamp(a.mor+(68-a.mor)*.1);
+  const T=L.filter(d=>d!=='massage').length;
+  if(T===0&&!a.inj)a.mor=clamp(a.mor-3);else if(T>=3)a.mor=clamp(a.mor-3);else a.mor=clamp(a.mor+(68-a.mor)*.1);
  });
  if(S.blocked>=0)rep.push(`Der Slot ${SLOTN[S.blocked]} fiel aus (Halle gesperrt).`);
  S.wheels.forEach(w=>{if(w.cond<=0&&!w.dead){w.dead=1;rep.push(`Rad ${w.size} cm ist nicht mehr brauchbar. Reparieren oder ersetzen.`)}});
@@ -392,7 +469,7 @@ function rollEvent(rep){
 }
 const EV={
  info:e=>[e.t,esc(e.x),[['OK',()=>{}]]],
- talent:e=>{const a=e.a,full=S.athletes.length>=MAXK;return ['Talent im Probetraining',`${esc(e.src||'')} <b>${esc(a.n)}</b>, ${a.age} Jahre, ${Math.round(a.h)} cm.<br>Gerade ${a.sk.gerade} · Spirale ${a.sk.spirale} · Sprung ${a.sk.sprung} · Körperspannung ${a.ten} · ${tip('tal','Talent')} ${a.tal>=1.1?'hoch':a.tal>=.95?'gut':'normal'}.<br>Mitgliederbeitrag: CHF 20 pro Woche.${full?'<br><b class="bad">Der Kader ist voll (12).</b>':''}`,[[full?'Kader voll':'Aufnehmen',()=>{if(full)return;S.athletes.push(a);autoWheel(a);S.plan[a.id]=['','','','',''];wrep.push(`${a.n} ist dem Verein beigetreten.`)},full],['Absagen',()=>{}]]]},
+ talent:e=>{const a=e.a,full=S.athletes.length>=MAXK;return [esc(e.t||'Talent im Probetraining'),`${esc(e.src||'')} <b>${esc(a.n)}</b>, ${a.age} Jahre, ${Math.round(a.h)} cm.<br>Gerade ${a.sk.gerade} · Spirale ${a.sk.spirale} · Sprung ${a.sk.sprung} · Körperspannung ${a.ten} · ${tip('tal','Talent')} ${a.tal>=1.1?'hoch':a.tal>=.95?'gut':'normal'}.<br>Mitgliederbeitrag: CHF 20 pro Woche.${full?'<br><b class="bad">Der Kader ist voll (12).</b>':''}`,[[full?'Kader voll':'Aufnehmen',()=>{if(full)return;S.athletes.push(a);autoWheel(a);S.plan[a.id]=['','','','',''];wrep.push(`${a.n} ist dem Verein beigetreten.`)},full],['Absagen',()=>{}]]]},
  binding:e=>{const w=S.wheels.find(x=>x.id===e.wid);return ['Bindung gerissen',`Kurz vor dem Wettkampf reisst am Rad ${w?w.size:'?'} cm von ${esc(e.an)} eine Fussbindung.`,[['Sofort reparieren (CHF 220)',()=>{S.money-=220}],['Provisorisch flicken (Zustand −30 %)',()=>{if(w)w.cond=Math.max(1,w.cond-30)}]]]},
  cake:()=>['Kuchenverkauf','Der Elternrat bietet an, am Wochenende einen Kuchenstand für die Vereinskasse zu machen. Ein Trainingsabend wird dafür etwas kürzer.',[['Gerne (+CHF 350, Moral +3)',()=>{S.money+=350;S.athletes.forEach(a=>a.mor=clamp(a.mor+3))}],['Lieber nicht',()=>{}]]],
  used:e=>['Gebrauchtes Rad im Angebot',`Ein Nachbarverein verkauft ein Rad mit ${e.size} cm, Qualität Verein, Zustand ${e.cond} %, für CHF 950.`,[['Kaufen (CHF 950)',()=>{S.money-=950;S.wheels.push({id:S.nid++,size:e.size,q:2,cond:e.cond})}],['Ablehnen',()=>{}]]]
@@ -404,45 +481,71 @@ function nextEvent(){
  modal(`<h2>${curEv[0]}</h2><p>${curEv[1]}</p><div class="btns">${curEv[2].map((c,i)=>`<button class="${i?'':'blue'}" data-act="ev" data-i="${i}" ${c[2]?'disabled':''}>${c[0]}</button>`).join('')}</div>`);
 }
 
-function nextWeek(){
+async function nextWeek(){
  if(S.over){gameOver();return}
- if(!$('#modal').hidden)return;
+ if(!$('#modal').hidden||busy)return;
  m0=S.money;wrep=[];
  const c=compNow();
- if(c&&eligible(c)){
-  const reg=(S.reg[keyOf(c)]||[]).filter(e=>{const a=ath(e.aid);return a&&!a.inj&&e.el.length});
-  if(reg.length){startLive(c,reg);return}
-  wrep.push(`${c.n} (${DIS[c.d]}): Der Verein hat niemanden gemeldet.`);
+ // Ohne Serververbindung geht es nicht weiter
+ busy=true;$('#next').disabled=true;
+ const mk=await api('market');
+ busy=false;$('#next').disabled=false;
+ if(!mk.ok){NET.on=false;netBadge();offlineModal();return}
+ setMarket(mk);
+ if(c){
+  const reg=regOk(c);
+  if(reg.length){
+   busy=true;$('#next').disabled=true;const r=await api('results?id='+c.id);busy=false;$('#next').disabled=false;
+   startLive(c,reg,r.ok?(r.entries||[]).filter(e=>!e.me):[]);return}
+  wrep.push(`${c.n} (${dn(c)}): Der Verein hat niemanden gemeldet.`);
  }
  endWeek();
 }
+const MOR_GO=25; // unter dieser Moral droht ein Vereinswechsel
+function removeAth(a){S.athletes=S.athletes.filter(x=>x!==a);delete S.plan[a.id];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==a.id)}
+// Athlet von einem anderen Verein: nur bekannte Felder übernehmen, Werte begrenzen
+function cleanAth(x){
+ const n=(v,a=0,b=100)=>clamp(+v||0,a,b),sk=x&&x.sk||{};
+ return {id:S.nid++,n:String(x&&x.n||'Unbekannt').slice(0,40),age:Math.round(n(x.age,8,40)),h:n(x.h,110,210),gr:n(x.gr,0,8),tal:n(x.tal,.5,2),
+  sk:{gerade:n(sk.gerade),spirale:n(sk.spirale),sprung:n(sk.sprung)},ten:n(x.ten),nerv:n(x.nerv),aus:n(x.aus),fit:70,mor:60,wid:null,inj:0,starts:Math.round(n(x.starts,0,999)),best:n(x.best,0,40),seasons:0};
+}
+// gemeldete Starts mit vollständiger Kür (im Mehrkampf in allen Disziplinen)
+const regOk=c=>(S.reg[keyOf(c)]||[]).filter(e=>{const a=ath(e.aid);return a&&!a.inj&&dsOf(c).every(d=>(e.el[d]||[]).length)});
 function endWeek(){
  const rep=wrep.slice(),label=`Saison ${S.season} · Woche ${S.week}`;wrep=[];
  trainWeek(rep);
  const b=budget(),inc=sum(b.inc),exp=sum(b.exp);S.money+=inc-exp;
  rep.push(`Wochenrechnung: ${chf(inc)} Einnahmen, ${chf(exp)} Ausgaben.`);
- S.sponsors.forEach(p=>{p.left--;if(p.left<=0)rep.push(`Der Vertrag mit ${p.n} ist ausgelaufen.`)});
+ S.sponsors.forEach(p=>{p.left--;if(p.left<=0){rep.push(`Der Vertrag mit ${p.n} ist ausgelaufen.`);if(!p.own)netRelease('sponsor',p.n)}});
  S.sponsors=S.sponsors.filter(p=>p.left>0);
  S.athletes.forEach(a=>{if(a.gr>0){const s0=fitInfo(a).st;a.h+=a.gr/SEASON;if(fitInfo(a).st>s0)rep.push(`${a.n} ist gewachsen (${Math.round(a.h)} cm). Das Rad passt nicht mehr ideal, ideal wären ${ideal(a)} cm.`)}});
  S.hist.push({l:`S${S.season}W${S.week}`,bal:Math.round(S.money),net:Math.round(S.money-m0)});if(S.hist.length>24)S.hist.shift();
  S.neg=S.money<0?S.neg+1:0;if(S.neg>=4)S.over=true;else if(S.neg)rep.push(`Achtung: Konto im Minus (Woche ${S.neg} von 4 bis zum Konkurs).`);
  S.blocked=-1;
+ // Tiefe Moral: Wechsel zu einem anderen Spieler-Verein
+ S.athletes.filter(a=>a.mor<MOR_GO&&!a.inj&&Math.random()<.25).forEach(a=>{
+  removeAth(a);rep.push(`${a.n} ist unzufrieden (Moral ${Math.round(a.mor)}) und verlässt den Verein.`);
+  api('transfer',{a,club:S.club});
+ });
  if(S.schnupper){S.schnupper=false;const n=rint(1,2);for(let i=0;i<n;i++)S.events.push({type:'talent',a:mkAth(rint(10,15),clamp(S.prestige/100+rnd(-.05,.25),0,1)),src:'Aus dem Schnuppertraining:'});rep.push(`Schnuppertraining: ${n} Kind${n>1?'er wollen':' will'} dem Verein beitreten.`)}
  S.week++;
  if(S.week>SEASON){
-  S.season++;S.week=1;S.ql=0;
+  S.season++;S.week=1;
   S.athletes.forEach(a=>{a.age++;if(a.age>=17)a.gr=0});
+  // Karriereende: pro absolvierte Saison im Verein steigt die Chance um 15 % (15 %, 30 %, 45 % …)
+  S.athletes.slice().forEach(a=>{a.seasons=(a.seasons||0)+1;if(Math.random()<.15*a.seasons){removeAth(a);rep.push(`${a.n} beendet nach ${a.seasons} Saison${a.seasons>1?'s':''} im Verein die Karriere.`)}});
   for(const k in S.reg)if(!k.startsWith(S.season+'-'))delete S.reg[k];
-  rep.push(`Saison ${S.season} beginnt. Alle sind ein Jahr älter, die Qualifikationen starten neu.`);
+  rep.push(`Saison ${S.season} beginnt. Alle sind ein Jahr älter, der Wettkampfkalender beginnt von vorn.`);
  }
  if(S.week%4===1)genOffers();
  rollEvent(rep);
  S.log.unshift({w:label,items:rep});S.log=S.log.slice(0,12);
  selW=null;save();render();
  if(S.over)gameOver();else nextEvent();
+ refreshMarket();
 }
 function gameOver(){
- modal(`<h2>Konkurs</h2><p>Das Vereinskonto war vier Wochen in Folge im Minus. Der Vorstand muss den Verein auflösen.</p><p>Erreicht: Saison ${S.season}, Woche ${S.week}, Prestige ${Math.round(S.prestige)}${S.champ?`, ${S.champ} WM-Titel`:''}.</p><div class="btns"><button class="pri" data-act="new-go">Neues Spiel</button></div>`);
+ modal(`<h2>Konkurs</h2><p>Das Vereinskonto war vier Wochen in Folge im Minus. Der Vorstand muss den Verein auflösen.</p><p>Erreicht: Saison ${S.season}, Woche ${S.week}, Prestige ${Math.round(S.prestige)}${S.champ?`, ${S.champ} internationale Siege`:''}.</p><div class="btns"><button class="pri" data-act="new-go">Neues Spiel</button></div>`);
 }
 
 function wheelG(r,fig=true){
@@ -469,13 +572,13 @@ function hallSVG(){
 }
 
 function render(){
- $('#hClub').textContent=S.club;
+ $('#hClub').textContent=S.club;netBadge();
  $('#hWeek').textContent=`Saison ${S.season} · Woche ${S.week}/${SEASON}`;
  const c=compNow();
- $('#hPhase').textContent=c&&eligible(c)?`Wettkampfwoche: ${c.n} (${DIS[c.d]})`:'Planungsphase (Mo–Fr)';
+ $('#hPhase').textContent=c?`Wettkampfwoche: ${c.n} (${dn(c)})`:'Planungsphase (Mo–Fr)';
  $('#hMoney').textContent=chf(S.money);$('#hMoney').className=S.money<0?'neg':'';
  $('#hPres').textContent=Math.round(S.prestige);$('#hPresBar').style.width=clamp(S.prestige)+'%';$('#hPresL').dataset.tip=TIP.pres;
- const reg=c&&eligible(c)?(S.reg[keyOf(c)]||[]).filter(e=>{const a=ath(e.aid);return a&&!a.inj&&e.el.length}):[];
+ const reg=c?regOk(c):[];
  $('#next').textContent=reg.length?'Wettkampf turnen ›':'Nächste Woche ›';
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  $('#view').innerHTML=({uebersicht:rOver,kader:rKader,geraete:rGeraete,wettkaempfe:rComp,verein:rVerein}[tab]||rOver)();
@@ -483,18 +586,18 @@ function render(){
 function warnings(){
  const w=[];const c=compNow();
  if(S.money<0)w.push(['r',`Konto im Minus: noch ${4-S.neg} Woche${4-S.neg>1?'n':''} bis zum Konkurs.`]);
- if(c&&eligible(c)&&!(S.reg[keyOf(c)]||[]).length)w.push(['r',`Diese Woche ist ${c.n} (${DIS[c.d]}), aber noch keine Kür gemeldet.`]);
- S.athletes.forEach(a=>{const f=fitInfo(a);if(f.st)w.push(['',`${a.n}: Rad ${f.txt}, ideal ${ideal(a)} cm.`]);if(a.fit<30&&!a.inj)w.push(['r',`${a.n} ist erschöpft (Frische ${Math.round(a.fit)}).`])});
+ if(c&&!regOk(c).length)w.push(['r',`Diese Woche ist ${c.n} (${dn(c)}), aber noch keine vollständige Kür gemeldet.`]);
+ S.athletes.forEach(a=>{const f=fitInfo(a);if(a.mor<MOR_GO+10)w.push(['r',`${a.n} ist unzufrieden (Moral ${Math.round(a.mor)}) und denkt an einen Vereinswechsel. Massage oder Erfolge helfen.`]);if(f.st)w.push(['',`${a.n}: Rad ${f.txt}, ideal ${ideal(a)} cm.`]);if(a.fit<30&&!a.inj)w.push(['r',`${a.n} ist erschöpft (Frische ${Math.round(a.fit)}).`])});
  S.wheels.forEach(x=>{if(x.cond<30)w.push([x.cond<=0?'r':'',`Rad ${x.size} cm: Zustand ${Math.round(x.cond)} %.`])});
- const cap=capacity();for(let i=0;i<S.slots;i++){const n=S.athletes.filter(a=>!a.inj&&(S.plan[a.id]||[])[i]).length;if(n>cap)w.push(['',`${SLOTN[i]}: ${n} eingeteilt, aber nur ${cap} Plätze.`])}
+ const cap=capacity();for(let i=0;i<S.slots;i++){const n=S.athletes.filter(a=>!a.inj&&(S.plan[a.id]||[])[i]&&S.plan[a.id][i]!=='massage').length;if(n>cap)w.push(['',`${SLOTN[i]}: ${n} eingeteilt, aber nur ${cap} Plätze.`])}
  return w;
 }
 function rOver(){
  const c=nextComp(),b=budget(),net=sum(b.inc)-sum(b.exp),w=warnings();
  const st=(lvl,t,sub,on,gold)=>`<div class="step ${gold?'gold':on?'on':''}"><span class="dot">${lvl}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
- return `<div class="grid2"><div><div class="scene">${hallSVG()}</div><div class="scap">${c?`<span>Nächster Wettkampf</span><b>${c.n} · ${DIS[c.d]}</b><span class="meta">Woche ${c.w}${c.w===S.week?' (diese Woche)':` (in ${c.w-S.week} Wo.)`} · ${LV[c.lv].n}</span><button class="sm blue" data-act="goto" data-t="wettkaempfe" data-w="${c.w}">Kür planen</button>`:''}</div></div>
+ return `<div class="grid2"><div><div class="scene">${hallSVG()}</div><div class="scap">${c?`<span>Nächster Wettkampf</span><b>${c.n} · ${dn(c)}</b><span class="meta">Woche ${c.w}${c.w===S.week?' (diese Woche)':` (in ${c.w-S.week} Wo.)`} · ${LV[c.lv].n}</span><button class="sm blue" data-act="goto" data-t="wettkaempfe" data-w="${c.w}">Kür planen</button>`:''}</div></div>
  <div><div class="kpis"><div class="kpi"><span>Kader</span><b>${S.athletes.length}<small class="meta"> / ${MAXK}</small></b></div><div class="kpi"><span>Räder</span><b>${S.wheels.filter(x=>x.cond>0).length}<small class="meta"> brauchbar</small></b></div><div class="kpi"><span>${tip('slot','Hallen-Slots')}</span><b>${S.slots} <small class="meta">× ${capacity()} Plätze</small></b></div><div class="kpi"><span>Wochensaldo</span><b class="${net<0?'bad':''}">${chf(net)}</b></div></div>
- <h3>Weg zur WM</h3><div class="ladder">${st('R','Regional','Immer offen. Top 3 qualifiziert für National.',1)}${st('N','National',S.ql>=1?'Qualifiziert für diese Saison.':S.prestige>=40?'Per Prestige zugelassen (ab 40).':'Top 3 an einem Regio-Wettkampf oder 40 Prestige.',S.ql>=1||S.prestige>=40)}${st('WM','Weltmeisterschaft',S.ql>=2?'Qualifiziert! Wochen 22 bis 24.':'Top 3 an einer Nationalen Meisterschaft.',S.ql>=2,S.champ)}</div>
+ <h3>Nächste Wettkämpfe</h3><div class="ladder">${CAL.filter(x=>x.w>=S.week).slice(0,4).map(x=>st(x.w,`${x.n} · ${dn(x)}`,`${LV[x.lv].n} · Startgeld ${chf(LV[x.lv].fee*MKF(x))} · ${x.w===S.week?'diese Woche':`in ${x.w-S.week} Wo.`}`,x.lv===1,x.lv===2)).join('')||'<p class="meta">Die Saison ist vorbei, bald startet die nächste.</p>'}</div>
  <h3>Hinweise</h3>${w.length?`<ul class="plain">${w.slice(0,7).map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'<ul class="plain"><li class="g">Alles im grünen Bereich.</li></ul>'}</div></div>
  <h2>Wochenbericht</h2><div class="log">${S.log.map(l=>`<article><h3>${l.w}</h3><ul>${l.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></article>`).join('')}</div>`;
 }
@@ -502,10 +605,10 @@ function stat(k,l,v,inv){const c=v<30?'bad':v<50?'warn':k==='fit'||k==='mor'?'go
 function chip(a,d,i){const [n,dv,r]=ELEM[d][i],s=elState(a,d,i),p=s==='wip'?Math.round((a.sk[d]-(r-15))/15*100):0;return `<span class="chip ${s}" ${s==='wip'?`style="--p:${p}%"`:''} tabindex="0" data-tip="${esc(`${n}: D ${dv.toFixed(1)}, benötigt ${DIS[d]} ${r}. ${s==='ok'?'Beherrscht.':s==='wip'?`Im Aufbau (${p} %), in der Kür riskant.`:'Noch gesperrt.'}`)}">${n}</span>`}
 function rKader(){
  const cap=capacity(),cnt=Array(S.slots).fill(0);
- S.athletes.forEach(a=>{if(a.inj)return;(S.plan[a.id]||[]).forEach((d,i)=>{if(d&&i<S.slots)cnt[i]++})});
+ S.athletes.forEach(a=>{if(a.inj)return;(S.plan[a.id]||[]).forEach((d,i)=>{if(d&&d!=='massage'&&i<S.slots)cnt[i]++})});
  const head=`<tr><th>Athlet·in</th>${cnt.map((n,i)=>`<th class="${n>cap?'over':''}">${SLOTN[i]}<small>${i===S.blocked?'gesperrt':`${n} / ${cap} Plätze`}</small></th>`).join('')}<th class="n">Einheiten</th></tr>`;
  const rows=S.athletes.map(a=>{const p=S.plan[a.id]||[];const n=p.slice(0,S.slots).filter(Boolean).length;return `<tr><td><b>${esc(a.n)}</b><br><span class="meta">${a.inj?`<span class="bad">verletzt (${a.inj} W.)</span>`:`Frische ${Math.round(a.fit)}`}</span></td>${cnt.map((x,i)=>`<td><select aria-label="${esc(a.n)} ${SLOTN[i]}" data-ch="plan" data-a="${a.id}" data-i="${i}" ${a.inj?'disabled':''}>${Object.entries(TRN).map(([k,v])=>`<option value="${k}" ${p[i]===k?'selected':''}>${v}</option>`).join('')}</select></td>`).join('')}<td class="n ${n>=3?'warnc':''}">${n}</td></tr>`}).join('');
- return `<h2>Trainingsplan</h2><p class="meta">Teile jede Person pro Trainingsabend einer Disziplin zu: ${tip('gerade','Gerade')}, ${tip('spirale','Spirale')}, ${tip('sprung','Sprung')} oder ${tip('kond','Kondition')}. Pro Slot trainieren höchstens ${cap} (${tip('cap','Kapazität')}); bei Überbuchung die Ersten in der Liste. Drei Einheiten pro Woche drücken auf Frische und Moral.</p>
+ return `<h2>Trainingsplan</h2><p class="meta">Teile jede Person pro Trainingsabend einer Disziplin zu: ${tip('gerade','Gerade')}, ${tip('spirale','Spirale')}, ${tip('sprung','Sprung')} oder ${tip('kond','Kondition')}. Pro Slot trainieren höchstens ${cap} (${tip('cap','Kapazität')}); bei Überbuchung die Ersten in der Liste. Drei Einheiten pro Woche drücken auf Frische und Moral. Eine ${tip('massage','Massage')} (CHF ${MASSAGE_FEE}) braucht keinen Platz und bringt Frische und Moral zurück.</p>
  <div class="scroll panel plan"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>
  <h2>Kader</h2><div class="cards">${S.athletes.map(athCard).join('')}</div>`;
 }
@@ -535,28 +638,31 @@ function rGeraete(){
 }
 function rComp(){
  const nc=nextComp();if(selW===null||selW<S.week)selW=nc?nc.w:null;
- const list=CAL.map(c=>{const k=keyOf(c),r=S.res[k],past=c.w<S.week,el=eligible(c),reg=S.reg[k]||[];
+ const list=CAL.map(c=>{const k=keyOf(c),r=S.res[k],past=c.w<S.week,el=true,reg=S.reg[k]||[];
   let stt=past?(r?`Platz ${r.rank} von ${r.n} · ${esc(r.who)}`:'nicht gestartet'):(el?(reg.length?`${reg.length} gemeldet`:'offen'):'nicht qualifiziert');
-  return `<li class="${c.w===S.week?'now':''} ${c.w===selW?'sel':''}"><span class="wk">${c.w}</span><div><b>${c.n}</b> <span class="lvl l${c.lv}">${LV[c.lv].n}</span><small>${DIS[c.d]} · ${stt}</small></div>${past?'':`<button class="sm" data-act="selc" data-w="${c.w}">${c.w===selW?'gewählt':'Kür'}</button>`}</li>`}).join('');
+  return `<li class="${c.w===S.week?'now':''} ${c.w===selW?'sel':''}"><span class="wk">${c.w}</span><div><b>${c.n}</b> <span class="lvl l${c.lv}">${LV[c.lv].n}</span><small>${c.d==='mk'?tip('mk','Mehrkampf'):DIS[c.d]} · ${stt}</small></div>${past?`<button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button>`:`<button class="sm" data-act="selc" data-w="${c.w}">${c.w===selW?'gewählt':'Kür'}</button>`}</li>`}).join('');
  const c=CAL.find(x=>x.w===selW);
  return `<div class="grid2"><div><h2>${tip('kuer','Kür-Editor')}</h2>${c?rEditor(c):'<p>Kein Wettkampf mehr in dieser Saison.</p>'}</div><div><h2>Saison ${S.season}</h2><ul class="cal">${list}</ul></div></div>`;
 }
 function rEditor(c){
- const lv=LV[c.lv],k=keyOf(c);
- const head=`<div class="panel" style="margin-bottom:12px"><h3>${c.n} · ${DIS[c.d]}</h3><p class="meta">Woche ${c.w} · ${lv.n} · Startgeld ${chf(lv.fee)} pro Start · ${lv.field} Gegner, Schnitt etwa ${f2(lv.f*(maxD(c.d)+10))} Punkte · Preisgeld Platz 1 bis 3: ${lv.pz.map(chf).join(' / ')}</p></div>`;
- if(!eligible(c))return head+`<p class="bad">Noch nicht qualifiziert. ${c.lv===1?'Nötig: Top 3 an einem Regio-Wettkampf dieser Saison oder 40 Prestige.':'Nötig: Top 3 an einer Nationalen Meisterschaft dieser Saison.'}</p>`;
+ const lv=LV[c.lv],k=keyOf(c),ds=dsOf(c),mk=c.d==='mk';
+ const head=`<div class="panel" style="margin-bottom:12px"><h3>${c.n} · ${mk?tip('mk','Mehrkampf'):DIS[c.d]}</h3><p class="meta">Woche ${c.w} · ${lv.n} · Startgeld ${chf(lv.fee*MKF(c))} pro Start · ${lv.field} Gegner, Schnitt etwa ${f2(lv.f*totOf(c))} Punkte · Preisgeld Platz 1 bis 3: ${lv.pz.map(v=>chf(v*MKF(c))).join(' / ')}</p><p class="meta">Wer diesen Wettkampf schon geturnt hat, ist mit seinen Punkten im Feld dabei.</p><div class="btns"><button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button></div></div>`;
  const reg=S.reg[k]||[];
  const used=reg.map(e=>e.aid),free=S.athletes.filter(a=>!used.includes(a.id)&&!a.inj);
  const boxes=reg.map((e,j)=>{const a=ath(e.aid);if(!a)return '';
-  const chips=ELEM[c.d].map((el,i)=>{const s=elState(a,c.d,i),on=e.el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-i="${i}" aria-pressed="${on>=0}" ${s==='lock'?'disabled':''}>${on>=0?`<span class="o">${on+1}</span>`:''}${el[0]}<small>D ${(el[1]*(e.tac==='risk'?1.1:1)).toFixed(2)} · Sturz ${Math.round(fallP(a,c.d,i,e.tac,c.lv)*100)} %${s==='wip'?' · im Aufbau':''}</small></button>`}).join('');
-  const D=e.el.reduce((t,i)=>t+ELEM[c.d][i][1]*(e.tac==='risk'?1.1:1),0),E=estE(a,c.d,e.el,e.tac);
-  const ps=e.el.map(i=>fallP(a,c.d,i,e.tac,c.lv)),ef=ps.reduce((t,p)=>t+p,0);
-  const exp=D-e.el.reduce((t,i,n)=>t+ps[n]*ELEM[c.d][i][1]*.5,0)+E-ef*1.3;
-  return `<div class="starter"><div class="card-h" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(a.n)} <span class="meta">${DIS[c.d]} ${Math.round(a.sk[c.d])} · Nerven ${Math.round(a.nerv)} · Frische ${Math.round(a.fit)} · Rad ${fitInfo(a).txt}</span></b><button class="sm" data-act="unreg" data-k="${k}" data-j="${j}">Entfernen</button></div>
+  let tD=0,tE=0,tF=0,tX=0;
+  const parts=ds.map(d=>{const el=e.el[d]||[];
+   const chips=ELEM[d].map((x,i)=>{const s=elState(a,d,i),on=el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-d="${d}" data-i="${i}" aria-pressed="${on>=0}" ${s==='lock'?'disabled':''}>${on>=0?`<span class="o">${on+1}</span>`:''}${x[0]}<small>D ${(x[1]*(e.tac==='risk'?1.1:1)).toFixed(2)} · Sturz ${Math.round(fallP(a,d,i,e.tac,c.lv)*100)} %${s==='wip'?' · im Aufbau':''}</small></button>`}).join('');
+   const D=el.reduce((t,i)=>t+ELEM[d][i][1]*(e.tac==='risk'?1.1:1),0),E=estE(a,d,el,e.tac);
+   const ps=el.map(i=>fallP(a,d,i,e.tac,c.lv)),ef=ps.reduce((t,p)=>t+p,0);
+   const exp=el.length?D-el.reduce((t,i,n)=>t+ps[n]*ELEM[d][i][1]*.5,0)+E-ef*1.3:0;
+   tD+=D;tE+=E;tF+=ef;tX+=exp;
+   return `${mk?`<h3 style="margin:12px 0 0;font-size:18px">${DIS[d]} <span class="meta">${Math.round(a.sk[d])}${el.length?` · erwartet ≈ ${f2(exp)}`:' · <span class="bad">noch keine Elemente</span>'}</span></h3>`:''}<div class="elc">${chips}</div><p class="meta">Max. ${KMAX[d]} ${d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge.</p>`}).join('');
+  return `<div class="starter"><div class="card-h" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(a.n)} <span class="meta">${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(' · ')} · Nerven ${Math.round(a.nerv)} · Frische ${Math.round(a.fit)} · Rad ${fitInfo(a).txt}</span></b><button class="sm" data-act="unreg" data-k="${k}" data-j="${j}">Entfernen</button></div>
   <div class="seg" style="margin-top:8px"><button data-act="tac" data-k="${k}" data-j="${j}" data-t="safe" aria-pressed="${e.tac==='safe'}">${tip('safe','Sicher durchturnen')}</button><button data-act="tac" data-k="${k}" data-j="${j}" data-t="risk" aria-pressed="${e.tac==='risk'}">${tip('risk','Volles Risiko')}</button></div>
-  <div class="elc">${chips}</div><p class="meta">Max. ${KMAX[c.d]} ${c.d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge. Gegen Ende sinkt die Ausdauer.</p>
-  <div class="sum"><span>${tip('D','D-Note')} <b>${f2(D)}</b></span><span>${tip('E','E-Note')} ≈ <b>${f2(E)}</b></span><span>${tip('fall','Stürze')} ≈ <b>${ef.toFixed(1)}</b></span><span>Erwartet ≈ <b>${f2(exp)}</b></span></div></div>`}).join('');
- return head+boxes+(reg.length<3?`<div class="btns"><select id="addA" aria-label="Athlet·in melden">${free.map(a=>`<option value="${a.id}">${esc(a.n)} (${DIS[c.d]} ${Math.round(a.sk[c.d])})</option>`).join('')}</select><button class="blue" data-act="addreg" data-k="${k}" ${free.length?'':'disabled'}>Melden</button></div><p class="meta">Bis zu 3 Starts pro Wettkampf.</p>`:'');
+  ${parts}<p class="meta">Gegen Ende einer Kür sinkt die Ausdauer${mk?', und jede weitere Disziplin startet etwas müder':''}.</p>
+  <div class="sum"><span>${tip('D','D-Note')} <b>${f2(tD)}</b></span><span>${tip('E','E-Note')} ≈ <b>${f2(tE)}</b></span><span>${tip('fall','Stürze')} ≈ <b>${tF.toFixed(1)}</b></span><span>Erwartet ≈ <b>${f2(tX)}</b></span></div></div>`}).join('');
+ return head+boxes+(reg.length<3?`<div class="btns"><select id="addA" aria-label="Athlet·in melden">${free.map(a=>`<option value="${a.id}">${esc(a.n)} (${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(', ')})</option>`).join('')}</select><button class="blue" data-act="addreg" data-k="${k}" ${free.length?'':'disabled'}>Melden</button></div><p class="meta">Bis zu 3 Starts pro Wettkampf.</p>`:'');
 }
 function rVerein(){
  const b=budget(),inc=sum(b.inc),exp=sum(b.exp);
@@ -567,44 +673,56 @@ function rVerein(){
  <p class="meta">Dazu kommen Startgelder und Preisgelder an Wettkämpfen, Rad-Käufe und Reparaturen.</p>
  <h3 style="margin-top:20px">Kontostand, letzte ${S.hist.length} Wochen</h3>${S.hist.length?`<div class="chart">${S.hist.map(h=>`<i class="${h.bal<0?'neg':''}" style="height:${Math.abs(h.bal)/mx*100}%" data-tip="${h.l}: ${chf(h.bal)} (Woche ${chf(h.net)})"></i>`).join('')}</div>`:'<p class="meta">Noch keine abgeschlossene Woche.</p>'}
  <h2>Sponsoren</h2><div class="panel">${S.sponsors.map(p=>`<p><b>${esc(p.n)}</b> · ${chf(p.pw)} pro Woche · noch ${p.left} Wochen</p>`).join('')||'<p>Keine Sponsoren.</p>'}
- <h3>Angebote</h3>${S.offers.sp.map((p,i)=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(p.n)}</b> · ${chf(p.pw)}/Woche · ${p.left} Wochen</span><button class="sm" data-act="spon" data-i="${i}" ${S.sponsors.length>=3?'disabled':''}>Annehmen</button></div>`).join('')||'<p class="meta">Keine Angebote. Neue alle 4 Wochen, bessere mit mehr Prestige.</p>'}${S.sponsors.length>=3?'<p class="meta">Maximal 3 Sponsoren gleichzeitig.</p>':''}</div></div>
- <div><h2>Trainer</h2><div class="panel">${S.coaches.map(c=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${c.sal?chf(c.sal)+'/Woche':'ehrenamtlich'}</span><button class="sm" data-act="fire" data-i="${c.id}">Entlassen</button></div>`).join('')||'<p class="bad">Kein Trainer: Training nur mit 2 Plätzen pro Slot.</p>'}
- <h3>Auf dem Markt</h3>${S.offers.co.map((c,i)=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${chf(c.sal)}/Woche</span><button class="sm" data-act="hire" data-i="${i}" ${S.coaches.length>=3?'disabled':''}>Einstellen</button></div>`).join('')}<p class="meta">Jeder Trainer bringt +2 Plätze pro Slot und schnelleren Fortschritt (Spezialisten in ihrer Disziplin stärker). Maximal 3.</p></div>
+ <h3>Angebote</h3>${S.offers.sp.filter(p=>!NET.taken.has(p.n)).map(p=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(p.n)}</b> · ${chf(p.pw)}/Woche · ${p.left} Wochen</span><button class="sm" data-act="spon" data-n="${esc(p.n)}" ${S.sponsors.length>=3?'disabled':''}>Annehmen</button></div>`).join('')||'<p class="meta">Keine Angebote. Neue alle 4 Wochen, bessere mit mehr Prestige.</p>'}${S.sponsors.length>=3?'<p class="meta">Maximal 3 Sponsoren gleichzeitig.</p>':''}${NET.on?'<p class="meta">Mehrspieler: Jeder Sponsor kann nur bei einem Verein unter Vertrag sein. Wer zuerst annimmt, bekommt ihn.</p>':''}</div></div>
+ <div><h2>Trainer</h2><div class="panel">${S.coaches.map(c=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${c.sal?chf(c.sal)+'/Woche':'ehrenamtlich'}</span><button class="sm" data-act="fire" data-i="${esc(c.id)}">Entlassen</button></div>`).join('')||'<p class="bad">Kein Trainer: Training nur mit 2 Plätzen pro Slot.</p>'}
+ <h3>Auf dem Markt</h3>${NET.coaches.map(c=>{const lock=S.prestige<CO_PRES[c.lv];return `<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${chf(c.sal)}/Woche${lock?` <span class="meta">(ab ${CO_PRES[c.lv]} Prestige)</span>`:''}</span><button class="sm" data-act="hire" data-i="${esc(c.id)}" ${S.coaches.length>=3||lock?'disabled':''}>Einstellen</button></div>`}).join('')}<p class="meta">Jeder Trainer bringt +2 Plätze pro Slot und schnelleren Fortschritt (Spezialisten in ihrer Disziplin stärker). Maximal 3.${NET.on?' Mehrspieler: Alle Vereine teilen sich diesen Trainermarkt. Entlassene Trainer kommen zurück auf den Markt.':''}</p></div>
  <h2>Halle &amp; Nachwuchs</h2><div class="panel"><p>${tip('slot','Hallen-Slots')}: <b>${S.slots}</b> (${SLOTN.slice(0,S.slots).join(', ')}) · CHF 60 pro Slot und Woche</p><div class="btns"><button class="sm" data-act="slot+" ${S.slots>=MAXSLOT?'disabled':''}>Slot dazumieten</button><button class="sm" data-act="slot-" ${S.slots<=1?'disabled':''}>Slot abgeben</button></div>
  <p style="margin-top:14px">Schnuppertraining: Kinder probieren das Rad aus, nächste Woche wollen 1 bis 2 beitreten. Kosten CHF 150.</p><div class="btns"><button class="sm" data-act="schnupper" ${S.schnupper||S.athletes.length>=MAXK?'disabled':''}>${S.schnupper?'Geplant':'Schnuppertraining starten'}</button></div>
  <p style="margin-top:14px">Heimwettkampf ausrichten: ab 20 Prestige, einmal pro Saison, in einer Woche ohne eigenen Wettkampf.</p><div class="btns"><button class="sm blue" data-act="host" ${canHost?'':'disabled'}>${S.hosted===S.season?'Diese Saison schon ausgerichtet':'Heimwettkampf planen'}</button></div></div>
- <h2>Verein</h2><div class="panel"><label>Vereinsname <input type="text" id="clubn" value="${esc(S.club)}" maxlength="40"></label><div class="btns"><button class="sm" data-act="rename">Speichern</button><button class="sm" data-act="new">Neues Spiel</button></div><p class="meta">Der Spielstand wird automatisch in diesem Browser gespeichert.</p></div></div></div>`;
+ <h2>Verein</h2><div class="panel"><label>Vereinsname <input type="text" id="clubn" value="${esc(S.club)}" maxlength="40"></label><div class="btns"><button class="sm" data-act="rename">Speichern</button><button class="sm" data-act="new">Neues Spiel</button></div><p class="meta">Der Spielstand wird automatisch in diesem Browser gespeichert. Wettkampfergebnisse, Sponsoren, Trainer und Vereinswechsel laufen über den Server.</p></div></div></div>`;
 }
 
 function modal(h){$('#mbox').innerHTML=h;$('#modal').hidden=false;const f=$('#mbox button');if(f)f.focus()}
 function closeModal(){$('#modal').hidden=true;$('#mbox').innerHTML='';nextEvent()}
 
-function startLive(c,reg){
- const R=runComp(c,reg);live={R,i:0,frames:[]};
- modal(`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">${c.n} · ${DIS[c.d]} <span class="lvl l${c.lv}">${LV[c.lv].n}</span></h2><button class="sm" data-act="skip" id="skipb">Überspringen</button></div>
- <div class="lgrid" style="margin-top:12px"><div class="lstage"><svg viewBox="-130 -130 260 260" class="lw ${c.d}" id="lw" aria-hidden="true">${wheelG(110)}</svg><b id="lwho">Einturnen…</b><div class="st" style="grid-template-columns:5.5em minmax(0,1fr)"><span>${tip('aus','Ausdauer')}</span><span class="bar"><i id="lstam" class="good" style="width:100%"></i></span></div><div class="score" id="lscore"></div></div>
+function startLive(c,reg,gh){
+ const R=runComp(c,reg,gh);live={R,i:0,frames:[]};
+ modal(`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">${c.n} · ${dn(c)} <span class="lvl l${c.lv}">${LV[c.lv].n}</span></h2><button class="sm" data-act="skip" id="skipb">Überspringen</button></div>
+ <div class="lgrid" style="margin-top:12px"><div class="lstage"><svg viewBox="-130 -130 260 260" class="lw ${dsOf(c)[0]}" id="lw" aria-hidden="true">${wheelG(110)}</svg><b id="lwho">Einturnen…</b><div class="st" style="grid-template-columns:5.5em minmax(0,1fr)"><span>${tip('aus','Ausdauer')}</span><span class="bar"><i id="lstam" class="good" style="width:100%"></i></span></div><div class="score" id="lscore"></div></div>
  <ol class="ticker" id="ltick" aria-live="polite"></ol></div><div id="lrank"></div>`);
  const F=live.frames,add=(t,cls)=>{const li=document.createElement('li');li.className=cls||'';li.innerHTML=t;$('#ltick').prepend(li)};
- F.push(()=>add(`Wettkampftag in der Halle: ${R.n} Starts. ${R.ours.length} aus dem eigenen Verein.`,'s'));
+ F.push(()=>add(`Wettkampftag in der Halle: ${R.n} Starts. ${R.ours.length} aus dem eigenen Verein${R.ng?`, ${R.ng} von anderen Spielern (deren Punkte stehen schon fest)`:''}.`,'s'));
+ const mk=c.d==='mk',tac=o=>o.tac==='risk'?'Volles Risiko':'Sicher durchturnen';
  R.ours.forEach(o=>{
-  let D=0;
-  F.push(()=>{$('#lwho').textContent=`${o.name} · ${o.tac==='risk'?'Volles Risiko':'Sicher durchturnen'}`;$('#lw').classList.add('run');$('#lstam').style.width='100%';$('#lscore').innerHTML=`D 0.00`;add(`<b>${esc(o.name)}</b> grüsst die Kampfrichter. Taktik: ${o.tac==='risk'?'Volles Risiko':'Sicher durchturnen'}.`,'s')});
-  o.steps.forEach(s=>F.push(()=>{D+=s.d;$('#lstam').style.width=s.stam+'%';$('#lstam').className=s.stam<30?'bad':s.stam<55?'warn':'good';$('#lscore').innerHTML=`D ${f2(D)}`;add(s.fell?`${s.n}: <b>Sturz!</b> Das Element zählt nur halb (Risiko war ${Math.round(s.p*100)} %).`:`${s.n} sauber gestanden, D ${f2(s.d)}.`,s.fell?'f':'')}));
+  let sub=0;
+  F.push(()=>{$('#lwho').textContent=`${o.name} · ${tac(o)}`;$('#lscore').innerHTML='';add(`<b>${esc(o.name)}</b> grüsst die Kampfrichter. Taktik: ${tac(o)}.`,'s')});
+  o.parts.forEach(pt=>{
+   let D=0;
+   F.push(()=>{$('#lw').setAttribute('class',`lw run ${pt.d}`);$('#lstam').style.width='100%';$('#lscore').innerHTML=`${mk?DIS[pt.d]+' · ':''}D 0.00`;if(mk)add(`${esc(o.name)}: ${DIS[pt.d]}`,'s')});
+   pt.steps.forEach(s=>F.push(()=>{D+=s.d;$('#lstam').style.width=s.stam+'%';$('#lstam').className=s.stam<30?'bad':s.stam<55?'warn':'good';$('#lscore').innerHTML=`${mk?DIS[pt.d]+' · ':''}D ${f2(D)}`;add(s.fell?`${s.n}: <b>Sturz!</b> Das Element zählt nur halb (Risiko war ${Math.round(s.p*100)} %).`:`${s.n} sauber gestanden, D ${f2(s.d)}.`,s.fell?'f':'')}));
+   if(mk)F.push(()=>{sub+=pt.total;$('#lw').setAttribute('class',`lw ${pt.d}`);add(`${DIS[pt.d]}: D ${f2(pt.D)} + E ${f2(pt.E)}${pt.falls?` − ${pt.falls.toFixed(1)}`:''} = <b>${f2(pt.total)}</b> · Zwischenstand ${f2(sub)}`,'s')});
+  });
   F.push(()=>{$('#lw').classList.remove('run');$('#lscore').innerHTML=`D ${f2(o.D)} · E ${f2(o.E)}${o.falls?` · Abzug −${o.falls.toFixed(1)}`:''}<span class="tot">${f2(o.total)}</span>`;add(`Kampfrichter: D ${f2(o.D)} + E ${f2(o.E)}${o.falls?` − ${o.falls.toFixed(1)} Sturzabzug`:''} = <b>${f2(o.total)}</b> Punkte. Schlussrang ${o.rank} von ${R.n}.`,'s')});
  });
- F.push(()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();$('#lrank').innerHTML=`<h3 style="margin-top:16px">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
+ F.push(()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();$('#lrank').innerHTML=`<h3 style="margin-top:16px">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':r.gh?'gh':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}${r.gh?' <span class="lvl l1">Spieler</span>':''}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
  const play=()=>{if(!live)return;if(live.i<live.frames.length){live.frames[live.i++]();timer=setTimeout(play,matchMedia('(prefers-reduced-motion:reduce)').matches?250:850)}};
  play();
 }
 function skipLive(){clearTimeout(timer);while(live&&live.i<live.frames.length)live.frames[live.i++]()}
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function load(){try{const t=localStorage.getItem(KEY);if(t){const s=JSON.parse(t);if(s&&s.v===1)return s}}catch(e){}return null}
+function load(){try{const t=localStorage.getItem(KEY);if(t)return migrate(JSON.parse(t))}catch(e){}return null}
+// Spielstand der ersten Version übernehmen: neuer Kalender, darum Meldungen und Resultate zurücksetzen
+function migrate(s){
+ if(!s)return null;
+ if(s.v===1){s.v=2;s.reg={};s.res={};delete s.ql;s.athletes.forEach(a=>a.seasons=a.seasons||0)}
+ return s.v===2?s:null;
+}
 
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('[data-tab],[data-act],#next');if(!t)return;
  if(t.id==='next'){nextWeek();return}
- if(t.dataset.tab){tab=t.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();return}
+ if(t.dataset.tab){tab=t.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();if(tab==='verein')refreshMarket();return}
  const A=t.dataset.act,d=t.dataset;let rr=true;
  const reg=d.k?(S.reg[d.k]||(S.reg[d.k]=[])):null;
  switch(A){
@@ -612,20 +730,26 @@ document.addEventListener('click',ev=>{
  case 'selc':selW=+d.w;break;
  case 'ev':{const ch=curEv[2][+d.i];if(ch[2])return;ch[1]();S.events.shift();if(wrep.length){S.log[0]&&S.log[0].items.push(...wrep);wrep=[]}save();render();closeModal();return}
  case 'skip':skipLive();return;
- case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);$('#modal').hidden=true;endWeek();return}
+ case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);
+  api('results',{id:R.c.id,season:S.season,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});$('#modal').hidden=true;endWeek();return}
  case 'kick':modal(`<h2>Austritt</h2><p>Soll ${esc(ath(+d.a).n)} den Verein verlassen? Das lässt sich nicht rückgängig machen.</p><div class="btns"><button class="pri" data-act="kick-go" data-a="${d.a}">Ja, austreten</button><button data-act="close">Abbrechen</button></div>`);return;
  case 'kick-go':S.athletes=S.athletes.filter(a=>a.id!==+d.a);delete S.plan[d.a];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==+d.a);$('#modal').hidden=true;break;
  case 'close':closeModal();return;
+ case 'netretry':$('#modal').hidden=true;netInit();return;
  case 'rep':{const w=S.wheels.find(x=>x.id===+d.w);S.money-=repCost(w);w.cond=100;w.dead=0;break}
  case 'sell':{const w=S.wheels.find(x=>x.id===+d.w);S.money+=sellVal(w);S.wheels=S.wheels.filter(x=>x!==w);S.athletes.forEach(a=>{if(a.wid===w.id)a.wid=null});break}
  case 'buy':{const z=+$('#bsize').value,q=+$('#bq').value;S.money-=QP[q-1];S.wheels.push({id:S.nid++,size:z,q,cond:100});S.log[0].items.push(`Neues Rad gekauft: ${z} cm, ${QN[q-1]}, ${chf(QP[q-1])}.`);break}
- case 'addreg':{const a=ath(+$('#addA').value);if(!a||reg.length>=3)break;const c=CAL.find(x=>keyOf(x)===d.k);const ok=ELEM[c.d].map((e,i)=>i).filter(i=>elState(a,c.d,i)==='ok').sort((x,y)=>ELEM[c.d][y][1]-ELEM[c.d][x][1]).slice(0,KMAX[c.d]);reg.push({aid:a.id,tac:'safe',el:ok.length?ok:[0]});break}
+ case 'addreg':{const a=ath(+$('#addA').value);if(!a||reg.length>=3)break;const c=CAL.find(x=>keyOf(x)===d.k),el={};
+  // Vorschlag: die schwierigsten sicher beherrschten Elemente jeder Disziplin
+  dsOf(c).forEach(ds=>{const ok=ELEM[ds].map((e,i)=>i).filter(i=>elState(a,ds,i)==='ok').sort((x,y)=>ELEM[ds][y][1]-ELEM[ds][x][1]).slice(0,KMAX[ds]);el[ds]=ok.length?ok:[0]});
+  reg.push({aid:a.id,tac:'safe',el});break}
  case 'unreg':reg.splice(+d.j,1);break;
  case 'tac':reg[+d.j].tac=d.t;break;
- case 'el':{const e=reg[+d.j],i=+d.i,c=CAL.find(x=>keyOf(x)===d.k),p=e.el.indexOf(i);if(p>=0)e.el.splice(p,1);else if(e.el.length<KMAX[c.d])e.el.push(i);break}
- case 'spon':{const p=S.offers.sp.splice(+d.i,1)[0];S.sponsors.push(p);break}
- case 'hire':{const c=S.offers.co.splice(+d.i,1)[0];S.coaches.push(c);break}
- case 'fire':S.coaches=S.coaches.filter(c=>c.id!==+d.i);break;
+ case 'el':{const e=reg[+d.j],i=+d.i,L=e.el[d.d]||(e.el[d.d]=[]),p=L.indexOf(i);if(p>=0)L.splice(p,1);else if(L.length<KMAX[d.d])L.push(i);break}
+ case 'spon':netSpon(t,d.n);return;
+ case 'hire':netHire(t,d.i);return;
+ case 'fire':{const c=S.coaches.find(x=>String(x.id)===d.i);if(!c)break;S.coaches=S.coaches.filter(x=>x!==c);if(typeof c.id==='string'){netRelease('coach',c.id);setTimeout(refreshMarket,400)}break}
+ case 'olr':showOnlineRank(+d.w);return;
  case 'slot+':S.slots=Math.min(MAXSLOT,S.slots+1);break;
  case 'slot-':S.slots=Math.max(1,S.slots-1);break;
  case 'schnupper':S.money-=150;S.schnupper=true;break;
@@ -639,13 +763,36 @@ document.addEventListener('click',ev=>{
   const lines=[`${part} Starts aus der Region.`,hs>=1?'Genug Helfer: Kampfgericht, Kasse und Aufbau laufen rund.':'Zu wenige Helfer: lange Schlangen an der Kasse und hektischer Aufbau.',delay?`Der Zeitplan überzieht um ${delay} Minuten.`:'Der Zeitplan wird eingehalten.',`Einnahmen ${chf(incm)}, Kosten ${chf(cost)}, Ergebnis ${chf(incm-cost)}.`,`Prestige ${pg>=0?'+':''}${pg}.`];
   S.log[0].items.push('Heimwettkampf: '+lines.join(' '));
   modal(`<h2>Heimwettkampf: Bilanz</h2><ul>${lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div class="btns"><button class="blue" data-act="close">OK</button></div>`);save();render();return}
- case 'rename':{const v=$('#clubn').value.trim();if(v)S.club=v.slice(0,40);break}
+ case 'rename-m':{const v=$('#clubn').value.trim();if(!v)return;S.club=v.slice(0,40);api('hello',{club:S.club});save();render();closeModal();return}
+ case 'rename':{const v=$('#clubn').value.trim();if(v){S.club=v.slice(0,40);if(NET.on)api('hello',{club:S.club})}break}
  case 'new':modal(`<h2>Neues Spiel?</h2><p>Der aktuelle Spielstand wird überschrieben.</p><div class="btns"><button class="pri" data-act="new-go">Neu beginnen</button><button data-act="close">Abbrechen</button></div>`);return;
- case 'new-go':newGame();$('#modal').hidden=true;tab='uebersicht';break;
+ case 'new-go':if(NET.on)api('release-all',{}).then(refreshMarket);newGame();$('#modal').hidden=true;tab='uebersicht';break;
  default:rr=false;
  }
  if(rr){save();render()}
 });
+// Sponsor annehmen: im Mehrspieler zuerst beim Server reservieren, erst dann in den Spielstand
+async function netSpon(btn,n){
+ const p=S.offers.sp.find(x=>x.n===n);if(!p||S.sponsors.length>=3||busy)return;
+ busy=true;btn.disabled=true;const r=await api('claim',{kind:'sponsor',id:n});busy=false;
+ if(!r.ok){if(r.status===409){S.offers.sp=S.offers.sp.filter(x=>x!==p);save();render()}
+  msg(r.status===409?'Schon vergeben':'Keine Verbindung',r.status===409?`${esc(n)} hat gerade bei einem anderen Verein unterschrieben.`:'Der Server antwortet nicht. Versuch es gleich nochmals.');refreshMarket();return}
+ S.offers.sp=S.offers.sp.filter(x=>x!==p);S.sponsors.push(p);save();render();
+}
+async function netHire(btn,id){
+ if(S.coaches.length>=3||busy)return;
+ const c=NET.coaches.find(x=>x.id===id);if(!c||S.prestige<CO_PRES[c.lv])return;
+ busy=true;btn.disabled=true;const r=await api('claim',{kind:'coach',id});busy=false;
+ if(!r.ok){msg(r.status===409?'Schon vergeben':'Keine Verbindung',r.status===409?`${esc(c.n)} hat gerade bei einem anderen Verein angefangen.`:'Der Server antwortet nicht. Versuch es gleich nochmals.');refreshMarket();return}
+ S.coaches.push(r.coach);NET.coaches=NET.coaches.filter(x=>x.id!==id);save();render();refreshMarket();
+}
+async function showOnlineRank(w){
+ const c=CAL.find(x=>x.w===w);if(!c)return;
+ modal(`<h2>Online-Rangliste · ${c.n} · ${dn(c)}</h2><p class="meta">Wird geladen…</p>`);
+ const r=await api('results?id='+c.id);
+ const rows=(r.entries||[]).map((e,i)=>`<tr class="${e.me?'me':''}"><td class="n">${i+1}</td><td>${esc(e.n)}</td><td>${esc(e.club)}</td><td class="n">S${e.s}</td><td class="n">${f2(e.t)}</td></tr>`).join('');
+ modal(`<h2>Online-Rangliste · ${c.n} · ${dn(c)}</h2><p class="meta">Das jeweils letzte Ergebnis jedes Vereins an diesem Wettkampf, über alle Saisons.</p>${!r.ok?'<p class="bad">Keine Verbindung zum Server.</p>':rows?`<div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th>Verein</th><th class="n">Saison</th><th class="n">Punkte</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>Noch niemand hat diesen Wettkampf geturnt.</p>'}<div class="btns"><button class="blue" data-act="close">OK</button></div>`);
+}
 document.addEventListener('change',ev=>{
  const t=ev.target,d=t.dataset;
  if(d.ch==='plan'){const p=S.plan[d.a]||(S.plan[d.a]=['','','','','']);p[+d.i]=t.value;save();render()}
@@ -661,11 +808,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['uebersicht','kader','geraete','wettkaempfe','verein'].includes(h)&&h!==tab){tab=h;render()}});
 
 function start(data){
- S=data&&data.v===1?data:load();
+ S=data&&data.v?migrate(data):load();
  if(!S)newGame();
  const h=location.hash.slice(1);if(['uebersicht','kader','geraete','wettkaempfe','verein'].includes(h))tab=h;
  render();
- if(S.over)gameOver();else nextEvent();
+ netInit(); // Ereignisse und Konkurs-Anzeige erst, wenn der Server erreichbar ist
 }
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
