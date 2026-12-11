@@ -1,0 +1,25 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "piste",
+  "axes": "light/display-condensed/cool",
+  "nav": "cobalt scoreboard header, ruled tabs",
+  "footer": "none",
+  "imagery": "drawn hall scene (kept, waived 80)",
+  "photos": [],
+  "signature": "the club hall with the rolling wheel under the club sign",
+  "sections": [
+   "overview: hall + this-week board + notes",
+   "upcoming meets board",
+   "weekly report"
+  ],
+  "waived": [
+   "80"
+  ],
+  "prompt": "a browser management game: run a wheel gymnastics club, train athletes, enter competitions",
+  "date": "2026-12-10"
+ }
+]

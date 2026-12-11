@@ -18,7 +18,16 @@ können bis zu etwa 10 Freunde gemeinsam spielen.
 - **Vereinswechsel:** Fällt die Moral einer Turnerin oder eines Turners unter 25, verlässt sie oder er
   den Verein mit 25 % Wahrscheinlichkeit pro Woche und bietet sich einem zufälligen anderen Spieler an
   (aktiv in den letzten 7 Tagen). Dieser kann annehmen oder absagen. Ab Moral 35 warnt das Spiel.
+- **Liga:** Der Tab «Liga» zeigt alle Vereine, die in den letzten 14 Tagen gespielt haben, mit Saison,
+  Woche, Prestige, Kontostand, Kader, Trainern, Sponsoren, Bestwert und internationalen Siegen. Jeder
+  Verein meldet diese Zahlen am Ende jeder Woche. Daneben steht ein Liveticker: neue Vereine,
+  verpflichtete Sponsoren und Trainer, Wettkampfresultate, Vereinswechsel und abgeschlossene Saisons.
+  Die neuesten Meldungen der anderen stehen auch in der Übersicht unter «Aus der Liga».
 - Wer 14 Tage nicht spielt, gibt seine Sponsoren und Trainer automatisch wieder frei.
+- **Neustart der Liga:** In `worker/index.js` steht `const GEN = '…'`. Weicht dieser Wert von der
+  gespeicherten Generation ab, löscht der Server beim ersten Aufruf nach dem Deploy einmalig alle Daten
+  (Vereine, Sponsoren, Trainer, Ranglisten, Liveticker). Jeder Browser löscht dann beim Verbinden seinen
+  Spielstand und beginnt von vorn. Für einen weiteren Neustart den Wert ändern und neu deployen.
 - **Nur online spielbar:** Ohne Verbindung zum Server (oder wenn die Datei direkt geöffnet wird)
   blockiert das Spiel, und die nächste Woche lässt sich nicht starten.
 

@@ -4,6 +4,11 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const IDLE_MS = 14 * 24 * 3600 * 1000; // nach 14 Tagen Inaktivität werden Sponsoren/Trainer frei
+// Generation der Spielwelt. Weicht die gespeicherte Generation davon ab, löscht der Server beim
+// ersten Aufruf einmalig alle Daten, und jeder Browser setzt seinen Spielstand beim Verbinden zurück.
+// Für einen weiteren Neustart der Liga einfach diesen Wert ändern und neu deployen.
+const GEN = '2026-12-11';
+const FEED_MAX = 40;
 const MIN_FREE_COACHES = 8;
 const VN = ['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne'];
 const NN = ['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler','Suter','Widmer','Arnold'];
@@ -26,6 +31,10 @@ function newCoach(st) {
 
 export class Hub extends DurableObject {
   async state() {
+    if ((await this.ctx.storage.get('gen')) !== GEN) {
+      await this.ctx.storage.deleteAll();
+      await this.ctx.storage.put('gen', GEN);
+    }
     const st = (await this.ctx.storage.get('state')) || { players: {}, sponsors: {}, coaches: [], nextCoach: 1 };
     const now = Date.now();
     // Sponsoren und Trainer von inaktiven Spielern wieder freigeben
@@ -33,7 +42,23 @@ export class Hub extends DurableObject {
       if (now - p.seen > IDLE_MS) this.releaseAll(st, pid);
     }
     while (st.coaches.filter(c => !c.owner).length < MIN_FREE_COACHES) st.coaches.push(newCoach(st));
+    st.feed = st.feed || [];
     return st;
+  }
+  // Aktivitäten der Vereine, für alle sichtbar (neueste zuerst)
+  log(st, pid, t) {
+    st.feed.unshift({ pid, at: Date.now(), t: str(t, 160) });
+    st.feed = st.feed.slice(0, FEED_MAX);
+  }
+  // Vom Client gemeldeter Vereinsstand, nur Zahlen in plausiblen Grenzen
+  status(me, s) {
+    if (!s || typeof s !== 'object') return;
+    const n = (v, lo, hi) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
+    me.st = {
+      season: n(s.season, 1, 999), week: n(s.week, 1, 24), prestige: n(s.prestige, 0, 100), money: n(s.money, -1e6, 1e7),
+      ath: n(s.ath, 0, 12), wheels: n(s.wheels, 0, 30), coaches: n(s.coaches, 0, 3), sponsors: n(s.sponsors, 0, 3),
+      champ: n(s.champ, 0, 999), best: Math.round(Math.min(99, Math.max(0, +s.best || 0)) * 100) / 100
+    };
   }
   releaseAll(st, pid) {
     for (const [n, o] of Object.entries(st.sponsors)) if (o === pid) delete st.sponsors[n];
@@ -48,7 +73,8 @@ export class Hub extends DurableObject {
       inbox,
       taken: Object.entries(st.sponsors).filter(([, o]) => o !== pid).map(([n]) => n),
       coaches: st.coaches.filter(c => !c.owner).map(({ owner, ...c }) => c),
-      clubs: Object.values(st.players).filter(p => now - p.seen < IDLE_MS).length
+      clubs: Object.values(st.players).filter(p => now - p.seen < IDLE_MS).length,
+      gen: GEN
     };
   }
 
@@ -60,13 +86,21 @@ export class Hub extends DurableObject {
     if (!/^[A-Za-z0-9-]{8,64}$/.test(pid)) return json({ error: 'pid fehlt' }, 400);
 
     const st = await this.state();
+    const isNew = !st.players[pid];
     const me = st.players[pid] || (st.players[pid] = { club: 'Verein', seen: 0 });
     me.seen = Date.now();
     let out;
 
     switch (req.method + ' ' + path) {
       case 'POST hello': {
-        if (body.club) me.club = str(body.club, 40);
+        if (body.club) {
+          const old = me.club, club = str(body.club, 40);
+          me.club = club;
+          const DEF = 'RRV Schulhaus Matte';
+          if (club !== DEF && (isNew || old === DEF || old === 'Verein')) this.log(st, pid, `Neuer Verein in der Liga: ${club}`);
+          else if (old !== club && club !== DEF && old !== DEF && old !== 'Verein') this.log(st, pid, `${old} heisst jetzt ${club}`);
+        }
+        this.status(me, body.status);
         // Bestehende Spielstände: was der Spieler schon hat, für ihn reservieren (falls frei)
         const hold = body.hold || {};
         (hold.sponsors || []).slice(0, 5).forEach(n => { n = str(n, 60); if (n && !st.sponsors[n]) st.sponsors[n] = pid; });
@@ -77,15 +111,31 @@ export class Hub extends DurableObject {
       case 'GET market':
         out = json({ ok: true, ...this.market(st, pid) });
         break;
+      case 'POST status':
+        this.status(me, body.status);
+        if (body.season_end) this.log(st, pid, `${me.club} hat Saison ${me.st?.season - 1 || 1} abgeschlossen`);
+        out = json({ ok: true });
+        break;
+      case 'GET clubs': {
+        const now = Date.now();
+        const clubs = Object.entries(st.players).filter(([, p]) => now - p.seen < IDLE_MS && p.club !== 'Verein')
+          .map(([p, v]) => ({ club: v.club, seen: v.seen, st: v.st || null, me: p === pid }))
+          .sort((a, b) => (b.st?.prestige || 0) - (a.st?.prestige || 0));
+        const feed = st.feed.map(({ pid: p, ...e }) => ({ ...e, me: p === pid }));
+        out = json({ ok: true, clubs, feed, now });
+        break;
+      }
       case 'POST claim': {
         const id = str(body.id, 60);
         if (body.kind === 'sponsor') {
           if (st.sponsors[id] && st.sponsors[id] !== pid) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
+          if (st.sponsors[id] !== pid) this.log(st, pid, `${me.club} hat den Sponsor ${id} unter Vertrag genommen`);
           st.sponsors[id] = pid;
           out = json({ ok: true });
         } else if (body.kind === 'coach') {
           const c = st.coaches.find(x => x.id === id);
           if (!c || (c.owner && c.owner !== pid)) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
+          if (c.owner !== pid) this.log(st, pid, `${me.club} hat ${c.n} (Trainer Stufe ${c.lv}) eingestellt`);
           c.owner = pid;
           const { owner, ...coach } = c;
           out = json({ ok: true, coach });
@@ -109,8 +159,10 @@ export class Hub extends DurableObject {
         if (!a || typeof a !== 'object' || size > 3000) { out = json({ error: 'athlet' }, 400); break; }
         const now = Date.now();
         const others = Object.entries(st.players).filter(([p, v]) => p !== pid && now - v.seen < 7 * 24 * 3600 * 1000).map(([p]) => p);
-        if (!others.length) { out = json({ ok: true, to: null }); break; }
+        const an = str(a.n, 40) || 'Ein Mitglied';
+        if (!others.length) { this.log(st, pid, `${an} hat ${me.club} verlassen`); out = json({ ok: true, to: null }); break; }
         const to = pick(others);
+        this.log(st, pid, `${an} möchte von ${me.club} zu ${st.players[to].club} wechseln`);
         st.inbox = st.inbox || {};
         st.inbox[to] = [...(st.inbox[to] || []), { a, from: me.club }].slice(-10);
         out = json({ ok: true, to: st.players[to].club });
@@ -126,6 +178,8 @@ export class Hub extends DurableObject {
           if (Number.isFinite(t) && t >= 0 && t < 100) list.push({ pid, club: me.club, n: str(e.n, 40), t: Math.round(t * 100) / 100, s: Math.floor(+body.season) || 1, at: Date.now() });
         });
         await this.ctx.storage.put(key, list.slice(-60));
+        const mine = list.filter(e => e.pid === pid).sort((x, y) => y.t - x.t)[0];
+        if (mine) this.log(st, pid, `${me.club} am Wettkampf ${str(body.cn, 40) || id}: bestes Resultat ${mine.t.toFixed(2)} (${mine.n})${body.rank ? `, Platz ${Math.floor(+body.rank)}` : ''}`);
         out = json({ ok: true });
         break;
       }

@@ -4,177 +4,268 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rhönrad-Vereinsmanager</title>
+<meta name="description" content="Führe einen Rhönrad-Verein Woche für Woche: Training, Räder, Sponsoren, Trainer und Wettkämpfe gegen andere Vereine.">
 <meta name="claude:search" content="Ein rundenbasiertes Browser-Managementspiel: Man führt einen kleinen Rhönrad-Verein Woche für Woche von der Schulsporthalle bis zur Weltmeisterschaft. Training einteilen, Räder kaufen und reparieren, Sponsoren und Trainer verpflichten, Küren zusammenstellen und Wettkämpfe im Live-Ticker verfolgen. Sportmanager und Wirtschaftssimulation mit blauem Hallen-Look und animiertem Rhönrad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE  Spiel, sportlich und klar: ein Vereins-Cockpit, das man jede Woche gern öffnet
-   IDEA   die Turnhalle am Trainingsabend: blauer Wettkampfboden, Parkett, Stahlräder an der Wand, Anzeigetafel
-   PICTURE grosse Hallenszene mit rollendem Rhönrad; am Wettkampftag dreht sich das Rad neben dem Live-Ticker
-   COLOUR Hallenblau dominiert, Stahlgrau stützt, Trikotrot markiert Wichtiges, Parkett gibt Wärme
-   TYPE   Barlow Condensed für Zahlen und Titel wie auf der Anzeigetafel, Barlow für Text
-   LAYOUT blaue Kopfleiste mit Woche, Konto, Prestige und Wochenknopf; Tabs; Inhalt in Spalten, unter 600px gestapelt */
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0d1322);--ink:light-dark(#0f1c33,#e7edf7);--mute:light-dark(#53627a,#9aa8bf);
---panel:light-dark(#f1f5fb,#151e33);--line:light-dark(#d6deea,#27334d);
---blue:light-dark(#1747a6,#3a6fdc);--deep:light-dark(#123a8a,#0b1d47);
---red:light-dark(#d9281f,#ff5a4f);--steel:light-dark(#7d8aa0,#a7b6cc);--steel2:light-dark(#b9c3d2,#56637a);
---good:light-dark(#1d8a4c,#3cc47a);--warn:light-dark(#c98400,#f0b23c);
---wood1:light-dark(#ebc993,#5c4630);--wood2:light-dark(#d6a564,#46351f);
---wall1:light-dark(#e8eef7,#1a2440);--wall2:light-dark(#cbd8ea,#111a30)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05}
-h2{font-size:30px;margin:28px 0 12px}
-h3{font-size:22px;margin:0 0 8px}
-button,select,input{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
-button:hover{border-color:var(--blue)}
-button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-button:disabled{opacity:.45;cursor:not-allowed}
-button.pri{background:var(--red);border-color:var(--red);color:#fff}
-button.blue{background:var(--blue);border-color:var(--blue);color:#fff}
-button.sm{min-height:36px;padding:0 12px;font-size:15px}
-select,input[type=text]{min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 8px}
-.top{background:var(--deep);color:#fff;padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
-.brand{display:flex;gap:10px;align-items:center;margin-right:auto}
-.brand h1{font-size:28px;margin:0}
-.brand small{display:block;font-size:14px;opacity:.8;font-family:Barlow}
-.hs{display:flex;flex-direction:column}
-.hs span{font-size:13px;opacity:.8}
-.hs b{font-family:"Barlow Condensed";font-size:26px;line-height:1.1;white-space:nowrap}
-.hs .pb{display:block;width:110px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:3px}
-.hs .pb i{display:block;height:100%;border-radius:3px;background:#fff}
-.neg{color:#ffb3ad}
-.tabs{display:flex;gap:4px;padding:0 max(4vw,16px);background:var(--blue);overflow-x:auto}
-.tabs button{background:none;border:0;border-bottom:4px solid transparent;border-radius:0;color:#fff;opacity:.85;white-space:nowrap}
-.tabs button[aria-selected=true]{opacity:1;border-bottom-color:#fff}
-main{padding:20px max(4vw,16px) 48px;max-width:1320px;margin:0 auto}
-.t{border-bottom:1px dotted currentColor;cursor:help}
-.tip{position:fixed;z-index:50;max-width:300px;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:8px;font-size:14px;line-height:1.4;pointer-events:none}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
-.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
-.card header{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
-.meta{color:var(--mute);font-size:14px}
-.bar{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-.bar i{display:block;height:100%;background:var(--blue);border-radius:4px}
-.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--red)}.bar i.good{background:var(--good)}
-.st{display:grid;grid-template-columns:8.5em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:15px}
-.st b{text-align:right;font-variant-numeric:tabular-nums}
-.stats{display:grid;gap:5px;margin:10px 0}
-.bad{color:var(--red)}.ok{color:var(--good)}.warnc{color:var(--warn)}
-.fit{margin:6px 0;font-size:15px}
-.tree{display:grid;gap:6px;font-size:14px;margin:10px 0}
-.tree b{display:inline-block;width:4.6em}
-.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:2px;font-size:13px;background:var(--bg)}
-.chip.ok{background:var(--blue);border-color:var(--blue);color:#fff}
-.chip.wip{background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 30%,transparent) var(--p),transparent var(--p));border-color:var(--blue)}
-.chip.lock{opacity:.5}
-.scene{position:relative;border-radius:14px 14px 0 0;overflow:hidden;aspect-ratio:4/3}
-.scene svg{position:absolute;inset:0;width:100%;height:100%}
-.scap{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--deep);color:#fff;border-radius:0 0 14px 14px;padding:12px 14px}
-.scap .meta{color:#c9d6f2}
-.scap b{font-family:"Barlow Condensed";font-size:22px}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-.kpi span{font-size:14px;color:var(--mute)}
-.kpi b{display:block;font-family:"Barlow Condensed";font-size:32px;line-height:1.1}
-.ladder{display:grid;gap:8px;margin-bottom:16px}
-.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.step .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:"Barlow Condensed";font-size:20px;background:var(--line)}
-.step.on .dot{background:var(--blue);color:#fff}
-.step.gold .dot{background:var(--red);color:#fff}
-.step small{display:block;color:var(--mute);font-size:14px}
-ul.plain{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-ul.plain li{border-left:4px solid var(--warn);padding:4px 10px;background:var(--panel);border-radius:0 8px 8px 0}
-ul.plain li.r{border-color:var(--red)}ul.plain li.g{border-color:var(--good)}
-.log article{border-top:1px solid var(--line);padding:10px 0}
-.log h3{font-size:18px}
-.log ul{margin:0;padding-left:20px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-th small{display:block;font-weight:400;color:var(--mute)}
-th.over{color:var(--red)}th.over small{color:var(--red)}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.plan select{min-width:118px}
-.wcard svg{width:72px;height:72px;flex:none}
-.wrow{display:flex;gap:12px;align-items:center}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.cal{list-style:none;margin:0;padding:0}
-.cal li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line)}
-.cal li.now{background:color-mix(in srgb,var(--blue) 12%,transparent)}
-.cal li.sel{outline:2px solid var(--blue);outline-offset:-2px;border-radius:8px}
-.cal .wk{font-family:"Barlow Condensed";font-size:30px;text-align:right;color:var(--blue)}
-.cal small{display:block;color:var(--mute);font-size:14px}
-.lvl{display:inline-block;font-size:13px;border-radius:4px;padding:0 6px;color:#fff;background:var(--steel)}
-.lvl.l1{background:var(--blue)}.lvl.l2{background:var(--red)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{border:0;border-radius:0;min-height:40px}
-.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
-.elc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.elb{min-height:44px;text-align:left;font-weight:500;padding:4px 10px;font-size:14px;line-height:1.25}
-.elb small{display:block;color:var(--mute)}
-.elb[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
-.elb[aria-pressed=true] small{color:#dfe8ff}
-.elb .o{font-family:"Barlow Condensed";font-size:18px;margin-right:4px}
-.sum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;border-top:1px solid var(--line);padding-top:8px}
-.sum b{font-family:"Barlow Condensed";font-size:20px}
-.starter{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--bg)}
-.chart{display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid var(--line)}
-.chart i{flex:1;background:var(--blue);border-radius:3px 3px 0 0;min-height:2px}
-.chart i.neg{background:var(--red)}
-.modal{position:fixed;inset:0;background:rgba(5,10,25,.6);display:grid;place-items:center;padding:16px;z-index:40}
-.modal[hidden]{display:none}
-.mbox{background:var(--bg);border-radius:16px;max-width:880px;width:100%;max-height:calc(100% - 16px);overflow:auto;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
-.mbox h2{margin-top:0}
-.lgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px}
-.lstage{background:var(--deep);color:#fff;border-radius:12px;padding:12px;display:grid;gap:8px}
-.lstage svg{width:100%;max-height:260px}
-.lstage .bar{background:rgba(255,255,255,.2)}
-.score{font-family:"Barlow Condensed";font-size:22px}
-.score .tot{font-size:44px;display:block}
-.ticker{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto;display:grid;gap:4px;align-content:start}
-.ticker li{padding:6px 10px;border-radius:8px;background:var(--panel);font-size:15px}
-.ticker li.f{background:color-mix(in srgb,var(--red) 18%,var(--panel))}
-.ticker li.s{background:color-mix(in srgb,var(--blue) 18%,var(--panel));font-weight:600}
-tr.me td{background:color-mix(in srgb,var(--red) 14%,transparent);font-weight:600}
-tr.gh td{background:color-mix(in srgb,var(--blue) 12%,transparent)}
-.rank{max-height:300px;overflow:auto;margin-top:12px}
-.ring{fill:none;stroke:var(--steel)}
-.ring.back{stroke:var(--steel2)}
-.bars line{stroke:var(--steel2)}
-.ringhl{fill:none;stroke:rgba(255,255,255,.45)}
-.fig line{stroke:var(--red);stroke-linecap:round}
-.fig .head{fill:#e7b089}
-.fig .grip{fill:#39465e}
-.roll{animation:rock 5s ease-in-out infinite alternate}
-@keyframes rock{from{transform:translateX(-24px) rotate(-13deg)}to{transform:translateX(24px) rotate(13deg)}}
-.lw.run.gerade .spin{animation:spin 1.6s linear infinite}
-.lw.run.spirale .spin{animation:spir 1.5s ease-in-out infinite}
-.lw.run.sprung .spin{animation:hop 1.1s ease-in-out infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes spir{0%{transform:scaleX(1) rotate(0)}50%{transform:scaleX(.3) rotate(180deg)}100%{transform:scaleX(1) rotate(360deg)}}
-@keyframes hop{50%{transform:translateY(-16px) rotate(180deg)}100%{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.roll,.lw .spin{animation:none!important}}
-@media(max-width:900px){.grid2,.lgrid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.top{gap:8px 18px}.brand{width:100%}.hs b{font-size:22px}h2{font-size:26px}.st{grid-template-columns:7.5em minmax(0,1fr) 2em}.kpi b{font-size:26px}table{font-size:14px}th,td{padding:6px 4px}.scene{aspect-ratio:4/3}}
+/* Hallmark · shape: app screen · genre: playful · theme: Piste (deal 3/3, seed browser-management-game-run-1ac0·30793e0b·2026-12-10·r0) · redesign: full
+ * nav: the header is the cobalt field as a scoreboard (club, week, account, prestige, multiplayer, the week button), tabs ruled in ink below it · signature: the club's hall, the wheel rolling under the club's own sign · states: offline block, empty lists, locked and disabled controls, live competition · piste: snow, night-piste in dark mode, the header and the live stage on the field · accent: graphite in place of cobalt, by the user's request (no blue); in dark mode the field turns chalk-white
+ * axes: light/display-condensed/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the dashboard could be any manager game; the overview now leads with the club's hall and an upcoming-meets board in the week numbers, not KPI cards */
+/* Hallmark · answered F19 · 500 for labels and table heads, 600 for names in lists, 800 is the display face alone; 400 is running text */
+/* Hallmark · dismissed F4 · one filled primary recipe, the cobalt fill; the header's paper fill is the same button on the field, and the tab underline is not a fill */
+/* Hallmark · dismissed kept · the wheel sizes 6cm, 7cm, 195cm, 225cm are random game state of the recorded session, and gf, gw were the two gradient defs the flat hall replaced */
+/* Hallmark · reworded "Saison 1 · Woche 1" to "Saison 1, Woche 1" · 63 names middle-dot meta strings; the same change runs through every meta line */
+/* Hallmark · finish-review: subagent · 8 findings · 7 resolved 1 dismissed (7: small buttons are 32px with a 44px hit target, the app range) · gap: none */
+/* Hallmark · waive 80 · the hall scene with the rolling wheel is the game's play field, not decoration · it is the club's own Rhönrad hall and spins during the live competition */
+@import url("./tokens.css");
+@import url("./base.css");
+
+body { font-size: var(--text-lg); line-height: 1.5; }
+h1, h2, h3, .num { font-family: var(--font-display); font-weight: var(--display-weight); text-transform: uppercase; line-height: 1; letter-spacing: var(--tracking-display); }
+h2 { font-size: var(--text-3xl); max-width: none; margin: var(--space-xl) 0 var(--space-md); }
+h3 { font-size: var(--text-xl); max-width: none; line-height: 1.02; margin: 0 0 var(--space-xs); }
+p { margin: 0 0 var(--space-xs); }
+
+/* controls: eight states, square, condensed capitals */
+button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 40px; padding: 0 var(--space-md); border: 0; border-radius: 0; background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 var(--rule-bar) var(--color-ink); font: 800 var(--text-lg)/1 var(--font-display); text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+button::after { content: ""; position: absolute; inset: -2px; }
+button:hover { background: var(--color-paper-3); }
+button:active { background: var(--color-ink); color: var(--color-paper); }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: var(--rule-bar) solid var(--color-focus); outline-offset: 2px; transition: none; }
+button:disabled, button:disabled:hover { opacity: 0.45; cursor: not-allowed; background: transparent; color: var(--color-ink); }
+button.pri, button.blue { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; }
+button.pri:hover, button.blue:hover { background: var(--color-accent-deep); }
+button.pri:active, button.blue:active { background: var(--color-ink); color: var(--color-paper); }
+button.pri:disabled, button.blue:disabled { background: var(--color-accent); color: var(--color-accent-ink); }
+button.sm { min-height: 32px; padding: 0 var(--space-sm); font-size: var(--text-md); }
+button.sm::after { inset: -6px -2px; }
+select, input[type=text] { min-height: 40px; padding: 0 var(--space-xs); border: var(--rule-hair) solid var(--color-muted); border-radius: 0; background: var(--color-paper); color: var(--color-ink); font: 500 var(--text-md) var(--font-body); }
+select:hover, input[type=text]:hover { border-color: var(--color-ink); }
+select:disabled { opacity: 0.45; cursor: not-allowed; }
+label { font-size: var(--text-md); }
+
+/* the scoreboard: the header on the cobalt field */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); padding: var(--space-md) max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter))); background: var(--color-field); color: var(--color-accent-ink); }
+.top :focus-visible { outline-color: var(--color-focus-field); }
+.brand { display: flex; align-items: center; gap: var(--space-sm); margin-right: auto; }
+.brand svg .lo-ring { stroke: var(--color-accent-ink); }
+.brand svg .lo-ring2 { stroke: var(--color-accent-ink); opacity: 0.45; }
+.brand svg .lo-fig { stroke: var(--color-accent-ink); }
+.brand svg .lo-head { fill: var(--color-accent-ink); }
+.brand h1 { font-size: var(--text-2xl); max-width: none; }
+.brand small { display: block; font: 500 var(--text-md)/1.3 var(--font-body); }
+.hs { display: flex; flex-direction: column; gap: var(--space-3xs); }
+.hs span { font: 500 var(--text-sm)/1.2 var(--font-body); }
+.hs b { font: 800 var(--text-2xl)/1 var(--font-display); text-transform: uppercase; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hs .pb { display: block; width: 112px; height: 4px; margin-top: var(--space-2xs); background: color-mix(in oklab, var(--color-accent-ink) 30%, transparent); }
+.hs .pb i { display: block; height: 100%; background: var(--color-accent-ink); }
+.neg { color: var(--color-bad-field); }
+.top button.pri { margin-left: auto; min-height: 48px; padding: 0 var(--space-lg); background: var(--color-accent-ink); color: var(--color-ink); font-size: var(--text-xl); }
+.top button.pri:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.top button.pri:active { background: var(--color-ink); color: var(--color-accent-ink); }
+
+.tabs { display: flex; gap: var(--space-lg); overflow-x: auto; padding: 0 max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter))); border-bottom: var(--rule-bar) solid var(--color-ink); background: var(--color-paper); }
+.tabs button { min-height: 48px; padding: 0; box-shadow: none; background: none; color: var(--color-muted); font: 600 var(--text-lg)/1 var(--font-body); text-transform: none; }
+.tabs button::after { inset: auto 0 -2px; height: 4px; background: transparent; }
+.tabs button:hover { background: none; color: var(--color-ink); }
+.tabs button:active { background: none; color: var(--color-ink); }
+.tabs button[aria-selected=true] { color: var(--color-ink); }
+.tabs button[aria-selected=true]::after { background: var(--color-ink); }
+
+main { max-width: var(--container); margin: 0 auto; padding: var(--space-lg) var(--gutter) var(--space-3xl); }
+.t { border-bottom: var(--rule-hair) dotted currentColor; cursor: help; }
+.tip { position: fixed; z-index: var(--z-tooltip); max-width: 300px; padding: var(--space-xs) var(--space-sm); background: var(--color-ink); color: var(--color-paper); font-size: var(--text-sm); line-height: 1.4; pointer-events: none; }
+.meta { color: var(--color-muted); font-size: var(--text-md); }
+p.meta { max-width: 75ch; }
+.panel > h3:not(:first-child) { margin-top: var(--space-xl); padding-top: var(--space-xs); border-top: var(--rule-bar) solid var(--color-ink); }
+.bad { color: var(--color-bad); } .ok { color: var(--color-good); } .warnc { color: var(--color-warn); }
+
+/* layout */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+.grid2 > div > h2:first-child, .over > div > h2:first-child { margin-top: 0; }
+.panel { padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-ink); }
+.panel.band { padding: var(--space-md) var(--space-lg) var(--space-lg); border-top: 0; background: var(--color-paper-2); }
+.scroll { overflow-x: auto; }
+.btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); margin-top: var(--space-sm); }
+.wrow { display: flex; align-items: center; gap: var(--space-sm); }
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-md); padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.line:last-of-type { border-bottom: 0; }
+.mt { margin-top: var(--space-md); }
+
+/* athletes and wheels: ruled, never boxed */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-xl) var(--space-lg); }
+.card { padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-ink); }
+.card header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2xs) var(--space-xs); margin-bottom: var(--space-xs); }
+.card header h3 { margin: 0; font-size: var(--text-2xl); }
+.bar { display: block; height: 6px; overflow: hidden; background: var(--color-paper-3); }
+.bar i { display: block; height: 100%; background: var(--color-accent); }
+.bar i.warn { background: var(--color-warn); } .bar i.bad { background: var(--color-bad); } .bar i.good { background: var(--color-good); }
+.st { display: grid; grid-template-columns: 9em minmax(0, 1fr) 2.2em; gap: var(--space-xs); align-items: center; font-size: var(--text-md); }
+.st b { text-align: right; font-variant-numeric: tabular-nums; }
+.stats { display: grid; gap: var(--space-2xs); margin: var(--space-sm) 0; }
+.fit { margin: var(--space-xs) 0; font-size: var(--text-md); }
+.tree { display: grid; gap: var(--space-xs); margin: var(--space-sm) 0; font-size: var(--text-sm); }
+.tree b { display: inline-block; width: 4.8em; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: var(--space-3xs); padding: var(--space-3xs) var(--space-xs); border: var(--rule-hair) solid var(--color-muted); background: var(--color-paper); font-size: var(--text-sm); }
+.chip.ok { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.chip.wip { border-color: var(--color-accent); background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 28%, var(--color-paper)) var(--p), var(--color-paper) var(--p)); }
+.chip.lock { opacity: 0.55; }
+.wcard svg { flex: none; width: 72px; height: 72px; }
+.wcard .st { margin-top: var(--space-sm); }
+
+/* overview: the hall, the board and the notes */
+.over { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+.scene { position: relative; overflow: hidden; aspect-ratio: 16 / 10; background: var(--scene-wall); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding: var(--space-sm) 0; border-bottom: var(--rule-bar) solid var(--color-ink); }
+.scap b { font: 800 var(--text-2xl)/1 var(--font-display); text-transform: uppercase; }
+.scap .meta { margin-right: auto; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 var(--space-xl); border-top: var(--rule-bar) solid var(--color-ink); }
+.kpi { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-2xs); padding: var(--space-sm) var(--space-sm) var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.kpi:nth-child(even) { padding-left: var(--space-md); border-left: var(--rule-hair) solid var(--color-rule); }
+.kpi span { font: 500 var(--text-md) var(--font-body); color: var(--color-ink-2); }
+.kpi b { font: 800 2.75rem/0.95 var(--font-display); color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.kpi b.bad { color: var(--color-bad); }
+.kpi b small { font: 500 var(--text-md) var(--font-body); color: var(--color-muted); }
+.ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-lg); margin: 0; padding: 0; list-style: none; }
+.step { display: grid; align-content: start; gap: var(--space-2xs); padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-ink); }
+.step .dot { font: 800 4rem/0.9 var(--font-display); color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.step.gold .dot { color: var(--color-ink); }
+.step b { font: 800 var(--text-xl)/1.05 var(--font-display); text-transform: uppercase; }
+.step small { display: block; color: var(--color-muted); font-size: var(--text-md); line-height: 1.35; }
+ul.plain { display: grid; margin: 0; padding: 0; list-style: none; border-top: var(--rule-bar) solid var(--color-ink); }
+ul.plain li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: var(--space-sm); align-items: baseline; padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-md); }
+ul.plain li::before { content: ""; width: 10px; height: 10px; background: var(--color-warn); }
+ul.plain li.r { font-weight: 600; } ul.plain li.r::before { background: var(--color-bad); } ul.plain li.g::before { background: var(--color-good); }
+.log { border-top: var(--rule-bar) solid var(--color-ink); }
+.log article { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-lg); padding: var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.log h3 { font-size: var(--text-xl); }
+.log ul { margin: 0; padding-left: var(--space-md); max-width: 75ch; font-size: var(--text-md); }
+.log li + li { margin-top: var(--space-2xs); }
+
+/* the league */
+.liga { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
+.liga > div > h2:first-child { margin-top: 0; }
+.feed { margin: 0; padding: 0; list-style: none; border-top: var(--rule-bar) solid var(--color-ink); }
+.feed li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm); align-items: baseline; padding: var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-md); }
+.feed li.me { color: var(--color-muted); }
+.feed time { white-space: nowrap; font-size: var(--text-sm); }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); text-align: left; vertical-align: middle; font-size: var(--text-md); }
+th { border-bottom: var(--rule-bar) solid var(--color-ink); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
+th small { display: block; font-weight: 400; color: var(--color-muted); }
+th.over, th.over small { color: var(--color-bad); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan select { min-width: 120px; }
+tr.me td { background: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper)); font-weight: 600; }
+tr.gh td { background: var(--color-paper-3); }
+.pill { display: inline-block; margin-left: var(--space-2xs); padding: 0 var(--space-2xs); border: var(--rule-hair) solid currentColor; font-size: var(--text-sm); font-weight: 500; }
+
+/* competitions */
+.cal { margin: 0; padding: 0; list-style: none; border-top: var(--rule-bar) solid var(--color-ink); }
+.cal li { display: grid; grid-template-columns: 3em minmax(0, 1fr) auto; gap: var(--space-sm); align-items: center; padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.cal li.now { background: var(--color-paper-2); }
+.cal li.sel { background: var(--color-paper-3); }
+.cal .wk { font: 800 var(--text-3xl)/1 var(--font-display); text-align: right; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.cal small { display: block; color: var(--color-muted); font-size: var(--text-md); }
+.lvl { display: inline-block; margin-left: var(--space-2xs); padding: 0 var(--space-2xs); background: var(--color-paper-3); color: var(--color-ink); font: 500 var(--text-sm)/1.5 var(--font-body); vertical-align: middle; text-transform: none; letter-spacing: 0; }
+.lvl.l1 { background: transparent; box-shadow: inset 0 0 0 var(--rule-hair) currentColor; } .lvl.l2 { background: var(--color-accent); color: var(--color-accent-ink); }
+.ehead { margin-bottom: var(--space-md); }
+.seg { display: inline-flex; margin-top: var(--space-xs); box-shadow: inset 0 0 0 var(--rule-bar) var(--color-ink); }
+.seg button { box-shadow: none; font: 600 var(--text-md)/1 var(--font-body); text-transform: none; }
+.seg button[aria-pressed=true] { background: var(--color-accent); color: var(--color-accent-ink); }
+.elc { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-sm) 0; }
+.elb { display: block; min-height: 44px; padding: var(--space-2xs) var(--space-sm); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-muted); font: 500 var(--text-md)/1.25 var(--font-body); text-align: left; text-transform: none; white-space: normal; }
+.elb small { display: block; color: var(--color-muted); font-size: var(--text-sm); }
+.elb[aria-pressed=true] { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; }
+.elb[aria-pressed=true]:hover { background: var(--color-accent-deep); }
+.elb[aria-pressed=true] small { color: var(--color-accent-ink); }
+.elb .o { margin-right: var(--space-2xs); font: 800 var(--text-lg) var(--font-display); }
+.dh { margin: var(--space-sm) 0 0; font-size: var(--text-lg); }
+.sum { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); padding-top: var(--space-xs); border-top: var(--rule-bar) solid var(--color-ink); font-size: var(--text-md); }
+.sum b { font: 800 var(--text-xl) var(--font-display); }
+.starter { margin-bottom: var(--space-lg); padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-ink); }
+.shead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); }
+.chart { display: flex; align-items: flex-end; gap: var(--space-2xs); height: 140px; border-bottom: var(--rule-bar) solid var(--color-ink); }
+.chart i { flex: 0 1 40px; min-height: 2px; background: var(--color-accent); }
+.chart i.neg { background: var(--color-bad); }
+
+/* modal and the live competition */
+.modal { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-md); background: var(--color-scrim); }
+.modal[hidden] { display: none; }
+.mbox { width: 100%; max-width: 880px; max-height: calc(100% - 16px); overflow: auto; padding: var(--space-lg); background: var(--color-paper); border-top: 6px solid var(--color-accent); }
+.mbox h2 { margin-top: 0; }
+.lhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.lhead h2 { margin: 0; }
+.lgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-lg); margin-top: var(--space-sm); }
+.lstage { display: grid; gap: var(--space-xs); padding: var(--space-md); background: var(--color-field); color: var(--color-accent-ink); }
+.lstage svg { width: 100%; max-height: 260px; }
+.lstage .bar { background: color-mix(in oklab, var(--color-accent-ink) 25%, transparent); }
+.lstage .ring { stroke: var(--color-accent-ink); } .lstage .ring.back, .lstage .bars line { stroke: color-mix(in oklab, var(--color-accent-ink) 55%, var(--color-accent)); }
+.lstage .st { grid-template-columns: 5.5em minmax(0, 1fr); }
+.score { font: 800 var(--text-xl) var(--font-display); text-transform: uppercase; }
+.score .tot { display: block; font-size: 3rem; line-height: 1; }
+.ticker { display: grid; align-content: start; max-height: 340px; overflow: auto; margin: 0; padding: 0; list-style: none; border-top: var(--rule-bar) solid var(--color-ink); }
+.ticker li { padding: var(--space-xs) var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-md); }
+.ticker li.f { background: color-mix(in oklab, var(--color-bad) 12%, var(--color-paper)); }
+.ticker li.s { background: var(--color-paper-2); font-weight: 600; }
+.rank { margin-top: var(--space-sm); }
+
+/* the hall and the wheel */
+.ring { fill: none; stroke: var(--scene-steel); }
+.ring.back { stroke: var(--scene-steel-2); }
+.bars line { stroke: var(--scene-steel-2); }
+.ringhl { fill: none; stroke: color-mix(in oklab, var(--color-accent-ink) 45%, transparent); }
+.fig line { stroke: var(--color-ink-2); stroke-linecap: square; }
+.lstage .fig line { stroke: var(--color-accent-ink); }
+.fig .head { fill: var(--scene-skin); }
+.fig .grip { fill: var(--scene-grip); }
+.sc-wall { fill: var(--scene-wall); } .sc-wall2 { fill: var(--scene-wall-2); } .sc-win { fill: var(--scene-window); }
+.sc-wood { fill: var(--scene-wood); } .sc-wood2 { fill: var(--scene-wood-2); } .sc-plank { stroke: var(--scene-wood-2); }
+.sc-mat { fill: var(--color-accent); } .sc-band { fill: var(--color-accent); } .sc-line { stroke: var(--color-ink-2); }
+.sc-sign { fill: var(--color-ink); } .sc-signt { fill: var(--color-paper); font-family: var(--font-display); text-transform: uppercase; }
+.sc-shadow { fill: var(--color-ink); }
+.sc-steel { stroke: var(--scene-steel); } .sc-steel2 { stroke: var(--scene-steel-2); }
+.roll { animation: rock 5s var(--ease-in-out) infinite alternate; }
+@keyframes rock { from { transform: translateX(-24px) rotate(-13deg); } to { transform: translateX(24px) rotate(13deg); } }
+.lw.run.gerade .spin { animation: spin 1.6s linear infinite; }
+.lw.run.spirale .spin { animation: spir 1.5s var(--ease-in-out) infinite; }
+.lw.run.sprung .spin { animation: hop 1.1s var(--ease-in-out) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spir { 0% { transform: scaleX(1) rotate(0); } 50% { transform: scaleX(0.3) rotate(180deg); } 100% { transform: scaleX(1) rotate(360deg); } }
+@keyframes hop { 50% { transform: translateY(-16px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .roll, .lw .spin { animation: none !important; } button { transition: none; } }
+
+@media (max-width: 75rem) { .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 60rem) { .grid2, .lgrid, .over, .liga { grid-template-columns: minmax(0, 1fr); } .log article { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); } }
+@media (max-width: 40rem) {
+  .top { gap: var(--space-xs) var(--space-lg); }
+  .brand { width: 100%; }
+  .hs b { font-size: var(--text-xl); }
+  .top button.pri { width: 100%; }
+  h2 { font-size: var(--text-2xl); }
+  .st { grid-template-columns: 7.5em minmax(0, 1fr) 2em; }
+  .kpi b { font-size: 2.25rem; }
+  .ladder { grid-template-columns: minmax(0, 1fr); }
+  .step { grid-template-columns: 4rem minmax(0, 1fr); align-items: baseline; }
+  .step .dot { font-size: var(--text-3xl); grid-row: span 2; }
+  th, td { padding: var(--space-xs) var(--space-2xs); }
+}
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg width="40" height="40" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="42" fill="none" stroke="#fff" stroke-width="7"/><circle r="42" fill="none" stroke="#9fb4e6" stroke-width="3" transform="translate(5,-3)"/><path d="M0-18L-22-32M0-18L22-32M0 4L-20 34M0 4L20 34M0-22V6" stroke="#ff6a5f" stroke-width="7" stroke-linecap="round"/><circle cy="-28" r="7" fill="#e7b089"/></svg><div><h1>Rhönrad-Vereinsmanager</h1><small id="hClub"></small></div></div>
+  <div class="brand"><svg width="40" height="40" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="42" fill="none" class="lo-ring" stroke-width="7"/><circle r="42" fill="none" class="lo-ring2" stroke-width="3" transform="translate(5,-3)"/><path d="M0-18L-22-32M0-18L22-32M0 4L-20 34M0 4L20 34M0-22V6" class="lo-fig" stroke-width="7"/><circle cy="-28" r="7" class="lo-head"/></svg><div><h1>Rhönrad-Vereinsmanager</h1><small id="hClub"></small></div></div>
   <div class="hs"><span id="hPhase">Planungsphase</span><b id="hWeek"></b></div>
   <div class="hs"><span>Kontostand</span><b id="hMoney"></b></div>
   <div class="hs"><span class="t" data-tip="" id="hPresL" tabindex="0">Prestige</span><b id="hPres"></b><span class="pb"><i id="hPresBar"></i></span></div>
   <div class="hs"><span>Mehrspieler</span><b id="hNet">offline</b></div>
-  <button class="pri" id="next">Nächste Woche ›</button>
+  <button class="pri" id="next">Nächste Woche</button>
 </header>
 <nav class="tabs" id="tabs" role="tablist">
   <button role="tab" data-tab="uebersicht">Übersicht</button>
@@ -182,6 +273,7 @@ tr.gh td{background:color-mix(in srgb,var(--blue) 12%,transparent)}
   <button role="tab" data-tab="geraete">Geräteraum</button>
   <button role="tab" data-tab="wettkaempfe">Wettkämpfe</button>
   <button role="tab" data-tab="verein">Finanzen &amp; Verein</button>
+  <button role="tab" data-tab="liga">Liga</button>
 </nav>
 <main id="view"></main>
 <div id="modal" class="modal" hidden><div class="mbox" id="mbox" role="dialog" aria-modal="true"></div></div>
@@ -272,7 +364,11 @@ let S=null,tab='uebersicht',selW=null,m0=0,wrep=[],timer=null,live=null,busy=fal
 
 /* ---------- Mehrspieler: Verbindung zum Backend (worker/index.js) ----------
    Ohne Server (z. B. Datei direkt geöffnet) läuft das Spiel wie bisher als Einzelspieler. */
-const NET={on:false,pid:null,taken:new Set(),coaches:[],clubs:0};
+const NET={on:false,pid:null,taken:new Set(),coaches:[],clubs:0,league:{clubs:[],feed:[],now:0}};
+const TABS=['uebersicht','kader','geraete','wettkaempfe','verein','liga'];
+// Was die anderen Vereine sehen: der eigene Stand in Zahlen
+function netStatus(){return {season:S.season,week:S.week,prestige:S.prestige,money:S.money,ath:S.athletes.length,wheels:S.wheels.filter(w=>w.cond>0).length,coaches:S.coaches.length,sponsors:S.sponsors.length,champ:S.champ,best:Math.max(0,...S.athletes.map(a=>a.best||0))}}
+async function refreshLeague(){if(!NET.on)return;const r=await api('clubs');if(!r.ok)return;NET.league={clubs:r.clubs||[],feed:r.feed||[],now:r.now||Date.now()};if((tab==='liga'||tab==='uebersicht')&&$('#modal').hidden)render()}
 function netPid(){
  const k='rhoenrad-pid'+(SUF?'-'+SUF:'');let p=null;
  try{p=localStorage.getItem(k)}catch(e){}
@@ -304,15 +400,22 @@ function offlineModal(){
 async function netInit(){
  NET.pid=netPid();
  if(location.protocol==='file:'){offlineModal();return}
- const r=await api('hello',{club:S.club,hold:{sponsors:S.sponsors.filter(p=>!p.own).map(p=>p.n),coaches:S.coaches.filter(c=>typeof c.id==='string').map(c=>c.id)}});
+ // Neustart der Liga: Hat der Server eine neue Generation, wird der lokale Spielstand einmalig gelöscht
+ const g=await api('market');
+ if(!g.ok){NET.on=false;netBadge();offlineModal();return}
+ let wiped=false;
+ if(g.gen&&S.gen!==g.gen){wiped=!!(S.gen||S.week>1||S.season>1);try{localStorage.removeItem(KEY)}catch(e){}newGame();S.gen=g.gen}
+ else setMarket(g);
+ const r=await api('hello',{club:S.club,status:netStatus(),hold:{sponsors:S.sponsors.filter(p=>!p.own).map(p=>p.n),coaches:S.coaches.filter(c=>typeof c.id==='string').map(c=>c.id)}});
  if(!r.ok){NET.on=false;netBadge();offlineModal();return}
  NET.on=true;$('#modal').hidden=true;setMarket(r);save();render();
  if(S.over){gameOver();return}
- if(S.club==='RRV Schulhaus Matte')modal(`<h2>Willkommen im Mehrspieler</h2><p>Deine Turnerinnen und Turner treten an Wettkämpfen gegen die anderen Vereine an. Wie soll dein Verein heissen, damit man ihn in den Ranglisten erkennt?</p><p><label>Vereinsname <input type="text" id="clubn" maxlength="40" placeholder="z. B. TV Sonnenhalde"></label></p><div class="btns"><button class="blue" data-act="rename-m">Speichern</button><button data-act="close">Später</button></div>`);
+ refreshLeague();
+ if(S.club==='RRV Schulhaus Matte')modal(`<h2>${wiped?'Neustart der Liga':'Willkommen im Mehrspieler'}</h2>${wiped?'<p>Der Server wurde neu gestartet. Dabei wurden alle Spielstände einmalig gelöscht, alle Vereine beginnen von vorn.</p>':''}<p>Deine Turnerinnen und Turner treten an Wettkämpfen gegen die anderen Vereine an. Wie soll dein Verein heissen, damit man ihn in den Ranglisten erkennt?</p><p><label>Vereinsname <input type="text" id="clubn" maxlength="40" placeholder="z. B. TV Sonnenhalde"></label></p><div class="btns"><button class="blue" data-act="rename-m">Speichern</button><button data-act="close">Später</button></div>`);
  else nextEvent();
 }
 async function refreshMarket(){if(!NET.on)return;setMarket(await api('market'));if(tab==='verein'&&$('#modal').hidden)render();netBadge()}
-function netBadge(){const b=$('#hNet');if(b)b.textContent=NET.on?`online · ${NET.clubs} Verein${NET.clubs===1?'':'e'}`:'offline'}
+function netBadge(){const b=$('#hNet');if(b)b.textContent=NET.on?`${NET.clubs} Verein${NET.clubs===1?'':'e'} online`:'offline'}
 const netRelease=(kind,id)=>{if(NET.on)api('release',{kind,id})};
 function msg(t,x){modal(`<h2>${t}</h2><p>${x}</p><div class="btns"><button class="blue" data-act="close">OK</button></div>`)}
 
@@ -339,13 +442,13 @@ function elState(a,d,i){const r=ELEM[d][i][2],s=a.sk[d];return s>=r?'ok':s>=r-15
 const ideal=a=>Math.round((a.h+45)/5)*5;
 
 function newGame(){
- S={v:2,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Gönnerverein Matte',pw:90,left:18,own:true}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
+ S={v:2,gen:S&&S.gen,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Gönnerverein Matte',pw:90,left:18,own:true}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
  S.coaches.push({id:S.nid++,n:nm(),lv:1,foc:'all',sal:0});
  [[190,1,72],[205,1,86],[220,1,64]].forEach(([z,q,c])=>S.wheels.push({id:S.nid++,size:z,q,cond:c}));
  [11,13,14,16,23].forEach((age,i)=>S.athletes.push(mkAth(age,i===4?.35:.1)));
  S.athletes.forEach((a,i)=>{autoWheel(a);S.plan[a.id]=[i<3?'gerade':'',i>=2?'spirale':'','','',''];});
  genOffers();
- S.log=[{w:'Saison 1 · Woche 1',items:['Der Verein übernimmt die Schulsporthalle Matte: 5 Turnerinnen und Turner, 3 alte Räder, 2 Trainingsabende.','Erster Wettkampf: der Hallen-Cup in Woche 2. Die Kür dafür stellst du unter «Wettkämpfe» zusammen. Über die Saison verteilt gibt es Wettkämpfe in allen Disziplinen und Mehrkämpfe.']}];
+ S.log=[{w:'Saison 1, Woche 1',items:['Der Verein übernimmt die Schulsporthalle Matte: 5 Turnerinnen und Turner, 3 alte Räder, 2 Trainingsabende.','Erster Wettkampf: der Hallen-Cup in Woche 2. Die Kür dafür stellst du unter «Wettkämpfe» zusammen. Über die Saison verteilt gibt es Wettkämpfe in allen Disziplinen und Mehrkämpfe.']}];
 }
 function genOffers(){
  const P=S.prestige;
@@ -400,7 +503,7 @@ function runComp(c,reg,gh=[]){
  const ours=reg.map(e=>simStarter(ath(e.aid),c,e));
  // Ergebnisse anderer Spieler ersetzen gleich viele computergesteuerte Gegner
  const all=gh.map(g=>({n:`${g.n} · ${g.club}`,sc:g.t,me:false,gh:true}));
- for(let i=0;i<Math.max(0,lv.field-gh.length);i++){const g=(Math.random()+Math.random()+Math.random()-1.5)/.5;all.push({n:c.lv===2?`${nm()} (${pick(NAT)})`:`${nm()} · ${pick(CLUBS)}`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
+ for(let i=0;i<Math.max(0,lv.field-gh.length);i++){const g=(Math.random()+Math.random()+Math.random()-1.5)/.5;all.push({n:c.lv===2?`${nm()} (${pick(NAT)})`:`${nm()} (${pick(CLUBS)})`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
  ours.forEach(o=>all.push({n:`${o.name} · ${S.club}`,sc:o.total,me:true,o}));
  all.sort((x,y)=>y.sc-x.sc);all.forEach((r,i)=>{r.rank=i+1;if(r.o)r.o.rank=i+1});
  return {c,ours,all,n:all.length,ng:gh.length};
@@ -414,7 +517,7 @@ function applyComp(R){
   const prize=(lv.pz[r-1]||0)*MKF(c),pg=Math.round((r===1?6:r===2?4:r===3?3:r<=R.n/2?1:0)*lv.pw);
   S.money+=prize;S.prestige+=pg;
   a.mor=clamp(a.mor+(r===1?15:r<=3?8:r<=R.n/2?3:-4)-(o.falls?3:0));a.fit=clamp(a.fit-15);a.starts++;if(c.d!=='mk')a.best=Math.max(a.best,o.total);
-  wrep.push(`${a.n}: Platz ${r} von ${R.n} mit ${f2(o.total)} Punkten${prize?` · Preisgeld ${chf(prize)}`:''}${pg?` · Prestige +${pg}`:''}`);
+  wrep.push(`${a.n}: Platz ${r} von ${R.n} mit ${f2(o.total)} Punkten${prize?`, Preisgeld ${chf(prize)}`:''}${pg?`, Prestige +${pg}`:''}`);
   if(c.lv===2&&r===1){S.champ++;S.events.push({type:'info',t:`Sieg am ${c.n}!`,x:`${a.n} gewinnt den ${c.n} (${dn(c)}) gegen die internationale Spitze. Aus der Schulsporthalle an die Weltspitze!`})}
  });
  const best=R.ours.reduce((b,o)=>o.rank<b.rank?o:b);
@@ -469,7 +572,7 @@ function rollEvent(rep){
 }
 const EV={
  info:e=>[e.t,esc(e.x),[['OK',()=>{}]]],
- talent:e=>{const a=e.a,full=S.athletes.length>=MAXK;return [esc(e.t||'Talent im Probetraining'),`${esc(e.src||'')} <b>${esc(a.n)}</b>, ${a.age} Jahre, ${Math.round(a.h)} cm.<br>Gerade ${a.sk.gerade} · Spirale ${a.sk.spirale} · Sprung ${a.sk.sprung} · Körperspannung ${a.ten} · ${tip('tal','Talent')} ${a.tal>=1.1?'hoch':a.tal>=.95?'gut':'normal'}.<br>Mitgliederbeitrag: CHF 20 pro Woche.${full?'<br><b class="bad">Der Kader ist voll (12).</b>':''}`,[[full?'Kader voll':'Aufnehmen',()=>{if(full)return;S.athletes.push(a);autoWheel(a);S.plan[a.id]=['','','','',''];wrep.push(`${a.n} ist dem Verein beigetreten.`)},full],['Absagen',()=>{}]]]},
+ talent:e=>{const a=e.a,full=S.athletes.length>=MAXK;return [esc(e.t||'Talent im Probetraining'),`${esc(e.src||'')} <b>${esc(a.n)}</b>, ${a.age} Jahre, ${Math.round(a.h)} cm.<br>Gerade ${a.sk.gerade}, Spirale ${a.sk.spirale}, Sprung ${a.sk.sprung}, Körperspannung ${a.ten}, ${tip('tal','Talent')} ${a.tal>=1.1?'hoch':a.tal>=.95?'gut':'normal'}.<br>Mitgliederbeitrag: CHF 20 pro Woche.${full?'<br><b class="bad">Der Kader ist voll (12).</b>':''}`,[[full?'Kader voll':'Aufnehmen',()=>{if(full)return;S.athletes.push(a);autoWheel(a);S.plan[a.id]=['','','','',''];wrep.push(`${a.n} ist dem Verein beigetreten.`)},full],['Absagen',()=>{}]]]},
  binding:e=>{const w=S.wheels.find(x=>x.id===e.wid);return ['Bindung gerissen',`Kurz vor dem Wettkampf reisst am Rad ${w?w.size:'?'} cm von ${esc(e.an)} eine Fussbindung.`,[['Sofort reparieren (CHF 220)',()=>{S.money-=220}],['Provisorisch flicken (Zustand −30 %)',()=>{if(w)w.cond=Math.max(1,w.cond-30)}]]]},
  cake:()=>['Kuchenverkauf','Der Elternrat bietet an, am Wochenende einen Kuchenstand für die Vereinskasse zu machen. Ein Trainingsabend wird dafür etwas kürzer.',[['Gerne (+CHF 350, Moral +3)',()=>{S.money+=350;S.athletes.forEach(a=>a.mor=clamp(a.mor+3))}],['Lieber nicht',()=>{}]]],
  used:e=>['Gebrauchtes Rad im Angebot',`Ein Nachbarverein verkauft ein Rad mit ${e.size} cm, Qualität Verein, Zustand ${e.cond} %, für CHF 950.`,[['Kaufen (CHF 950)',()=>{S.money-=950;S.wheels.push({id:S.nid++,size:e.size,q:2,cond:e.cond})}],['Ablehnen',()=>{}]]]
@@ -512,7 +615,7 @@ function cleanAth(x){
 // gemeldete Starts mit vollständiger Kür (im Mehrkampf in allen Disziplinen)
 const regOk=c=>(S.reg[keyOf(c)]||[]).filter(e=>{const a=ath(e.aid);return a&&!a.inj&&dsOf(c).every(d=>(e.el[d]||[]).length)});
 function endWeek(){
- const rep=wrep.slice(),label=`Saison ${S.season} · Woche ${S.week}`;wrep=[];
+ const rep=wrep.slice(),label=`Saison ${S.season}, Woche ${S.week}`;wrep=[];
  trainWeek(rep);
  const b=budget(),inc=sum(b.inc),exp=sum(b.exp);S.money+=inc-exp;
  rep.push(`Wochenrechnung: ${chf(inc)} Einnahmen, ${chf(exp)} Ausgaben.`);
@@ -543,6 +646,7 @@ function endWeek(){
  selW=null;save();render();
  if(S.over)gameOver();else nextEvent();
  refreshMarket();
+ if(NET.on)api('status',{status:netStatus(),season_end:S.week===1&&S.season>1}).then(refreshLeague);
 }
 function gameOver(){
  modal(`<h2>Konkurs</h2><p>Das Vereinskonto war vier Wochen in Folge im Minus. Der Vorstand muss den Verein auflösen.</p><p>Erreicht: Saison ${S.season}, Woche ${S.week}, Prestige ${Math.round(S.prestige)}${S.champ?`, ${S.champ} internationale Siege`:''}.</p><div class="btns"><button class="pri" data-act="new-go">Neues Spiel</button></div>`);
@@ -556,32 +660,32 @@ function wheelG(r,fig=true){
 }
 function hallSVG(){
  let s='';
- for(let i=0;i<6;i++)s+=`<rect x="${170+i*76}" y="22" width="62" height="54" rx="3" fill="#bfe0ff" opacity=".85"/><rect x="${200+i*76}" y="22" width="3" height="54" fill="var(--wall2)"/>`;
- for(let i=0;i<5;i++)s+=`<rect x="${32+i*22}" y="112" width="6" height="184" fill="var(--wood2)"/>`;
- for(let j=0;j<13;j++)s+=`<rect x="32" y="${120+j*13.5}" width="94" height="3.5" fill="var(--wood1)"/>`;
- let pl='';for(let i=0;i<12;i++){const y=300+i*4+i*i*.55;pl+=`<line x1="0" y1="${y.toFixed(1)}" x2="640" y2="${y.toFixed(1)}" stroke="var(--wood2)" stroke-width="1.2"/>`}
+ for(let i=0;i<6;i++)s+=`<rect x="${170+i*76}" y="22" width="62" height="54" class="sc-win"/><rect x="${200+i*76}" y="22" width="3" height="54" class="sc-wall2"/>`;
+ for(let i=0;i<5;i++)s+=`<rect x="${32+i*22}" y="112" width="6" height="184" class="sc-wood2"/>`;
+ for(let j=0;j<13;j++)s+=`<rect x="32" y="${120+j*13.5}" width="94" height="3.5" class="sc-wood"/>`;
+ let pl='';for(let i=0;i<12;i++){const y=300+i*4+i*i*.55;pl+=`<line x1="0" y1="${y.toFixed(1)}" x2="640" y2="${y.toFixed(1)}" class="sc-plank" stroke-width="1.2"/>`}
  const nW=Math.min(4,Math.max(0,S.wheels.length-1));let lw='';
- for(let i=0;i<nW;i++)lw+=`<ellipse cx="${528+i*26}" cy="216" rx="14" ry="78" fill="none" stroke="var(--steel)" stroke-width="7"/><ellipse cx="${534+i*26}" cy="213" rx="12" ry="78" fill="none" stroke="var(--steel2)" stroke-width="3"/>`;
+ for(let i=0;i<nW;i++)lw+=`<ellipse cx="${528+i*26}" cy="216" rx="14" ry="78" fill="none" class="sc-steel" stroke-width="7"/><ellipse cx="${534+i*26}" cy="213" rx="12" ry="78" fill="none" class="sc-steel2" stroke-width="3"/>`;
  const cl=esc(S.club);
- return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMax slice" aria-label="Turnhalle mit Rhönrad"><defs><linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--wall1)"/><stop offset="1" stop-color="var(--wall2)"/></linearGradient><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--wood1)"/><stop offset="1" stop-color="var(--wood2)"/></linearGradient></defs>
- <rect width="640" height="300" fill="url(#gw)"/>${s}<rect y="244" width="640" height="14" fill="var(--blue)"/>
- <rect x="440" y="92" width="190" height="32" rx="4" fill="var(--deep)"/><text x="535" y="114" text-anchor="middle" fill="#fff" font-family="Barlow Condensed,sans-serif" font-size="17" font-weight="700" ${cl.length>22?'textLength="176" lengthAdjust="spacingAndGlyphs"':''}>${cl}</text>
- ${lw}<rect y="296" width="640" height="104" fill="url(#gf)"/>${pl}<line x1="0" y1="352" x2="640" y2="352" stroke="var(--red)" stroke-width="3" opacity=".7"/>
- <polygon points="160,298 500,298 600,400 60,400" fill="var(--blue)" opacity=".9"/><ellipse cx="330" cy="300" rx="110" ry="9" fill="#000" opacity=".2"/>
+ return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMax slice" aria-label="Turnhalle mit Rhönrad">
+ <rect width="640" height="300" class="sc-wall"/>${s}<rect y="244" width="640" height="14" class="sc-band"/>
+ <rect x="440" y="92" width="190" height="32" class="sc-sign"/><text x="535" y="114" text-anchor="middle" class="sc-signt" font-size="18" font-weight="800" ${cl.length>22?'textLength="176" lengthAdjust="spacingAndGlyphs"':''}>${cl}</text>
+ ${lw}<rect y="296" width="640" height="104" class="sc-wood"/>${pl}<line x1="0" y1="352" x2="640" y2="352" class="sc-line" stroke-width="3"/>
+ <polygon points="160,298 500,298 600,400 60,400" class="sc-mat"/><ellipse cx="330" cy="300" rx="110" ry="9" class="sc-shadow" opacity=".2"/>
  <g transform="translate(330,192)"><g class="roll">${wheelG(104)}</g></g></svg>`;
 }
 
 function render(){
  $('#hClub').textContent=S.club;netBadge();
- $('#hWeek').textContent=`Saison ${S.season} · Woche ${S.week}/${SEASON}`;
+ $('#hWeek').textContent=`Woche ${S.week}/${SEASON}`;
  const c=compNow();
- $('#hPhase').textContent=c?`Wettkampfwoche: ${c.n} (${dn(c)})`:'Planungsphase (Mo–Fr)';
+ $('#hPhase').textContent=c?`Saison ${S.season}, Wettkampfwoche`:`Saison ${S.season}, Planungsphase`;
  $('#hMoney').textContent=chf(S.money);$('#hMoney').className=S.money<0?'neg':'';
  $('#hPres').textContent=Math.round(S.prestige);$('#hPresBar').style.width=clamp(S.prestige)+'%';$('#hPresL').dataset.tip=TIP.pres;
  const reg=c?regOk(c):[];
- $('#next').textContent=reg.length?'Wettkampf turnen ›':'Nächste Woche ›';
+ $('#next').textContent=reg.length?'Wettkampf turnen':'Nächste Woche';
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
- $('#view').innerHTML=({uebersicht:rOver,kader:rKader,geraete:rGeraete,wettkaempfe:rComp,verein:rVerein}[tab]||rOver)();
+ $('#view').innerHTML=({uebersicht:rOver,kader:rKader,geraete:rGeraete,wettkaempfe:rComp,verein:rVerein,liga:rLiga}[tab]||rOver)();
 }
 function warnings(){
  const w=[];const c=compNow();
@@ -594,14 +698,16 @@ function warnings(){
 }
 function rOver(){
  const c=nextComp(),b=budget(),net=sum(b.inc)-sum(b.exp),w=warnings();
- const st=(lvl,t,sub,on,gold)=>`<div class="step ${gold?'gold':on?'on':''}"><span class="dot">${lvl}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
- return `<div class="grid2"><div><div class="scene">${hallSVG()}</div><div class="scap">${c?`<span>Nächster Wettkampf</span><b>${c.n} · ${dn(c)}</b><span class="meta">Woche ${c.w}${c.w===S.week?' (diese Woche)':` (in ${c.w-S.week} Wo.)`} · ${LV[c.lv].n}</span><button class="sm blue" data-act="goto" data-t="wettkaempfe" data-w="${c.w}">Kür planen</button>`:''}</div></div>
- <div><div class="kpis"><div class="kpi"><span>Kader</span><b>${S.athletes.length}<small class="meta"> / ${MAXK}</small></b></div><div class="kpi"><span>Räder</span><b>${S.wheels.filter(x=>x.cond>0).length}<small class="meta"> brauchbar</small></b></div><div class="kpi"><span>${tip('slot','Hallen-Slots')}</span><b>${S.slots} <small class="meta">× ${capacity()} Plätze</small></b></div><div class="kpi"><span>Wochensaldo</span><b class="${net<0?'bad':''}">${chf(net)}</b></div></div>
- <h3>Nächste Wettkämpfe</h3><div class="ladder">${CAL.filter(x=>x.w>=S.week).slice(0,4).map(x=>st(x.w,`${x.n} · ${dn(x)}`,`${LV[x.lv].n} · Startgeld ${chf(LV[x.lv].fee*MKF(x))} · ${x.w===S.week?'diese Woche':`in ${x.w-S.week} Wo.`}`,x.lv===1,x.lv===2)).join('')||'<p class="meta">Die Saison ist vorbei, bald startet die nächste.</p>'}</div>
- <h3>Hinweise</h3>${w.length?`<ul class="plain">${w.slice(0,7).map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'<ul class="plain"><li class="g">Alles im grünen Bereich.</li></ul>'}</div></div>
- <h2>Wochenbericht</h2><div class="log">${S.log.map(l=>`<article><h3>${l.w}</h3><ul>${l.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></article>`).join('')}</div>`;
+ const up=CAL.filter(x=>x.w>=S.week).slice(0,4);
+ const st=x=>`<li class="step ${x.lv===2?'gold':x.lv===1?'on':''}"><span class="dot"><span class="visually-hidden">Woche </span>${x.w}</span><b>${x.n}</b><small>${dn(x)}, ${LV[x.lv].n}<br>Startgeld ${chf(LV[x.lv].fee*MKF(x))}<br>${x.w===S.week?'diese Woche':`in ${x.w-S.week} Wo.`}</small></li>`;
+ return `<div class="over"><div><div class="scene">${hallSVG()}</div><div class="scap">${c?`<span>Nächster Wettkampf</span><b>${c.n}</b><span class="meta">${dn(c)}, Woche ${c.w}${c.w===S.week?' (diese Woche)':` (in ${c.w-S.week} Wo.)`}, ${LV[c.lv].n}</span><button class="sm blue" data-act="goto" data-t="wettkaempfe" data-w="${c.w}">Kür planen</button>`:'<span class="meta">Kein Wettkampf mehr in dieser Saison.</span>'}</div></div>
+ <div><h2>Diese Woche</h2><div class="kpis"><div class="kpi"><span>Kader</span><b>${S.athletes.length}<small> / ${MAXK}</small></b></div><div class="kpi"><span>Räder brauchbar</span><b>${S.wheels.filter(x=>x.cond>0).length}</b></div><div class="kpi"><span>${tip('slot','Hallen-Slots')}</span><b>${S.slots}<small> × ${capacity()} Plätze</small></b></div><div class="kpi"><span>Wochensaldo</span><b class="${net<0?'bad':''}">${chf(net)}</b></div></div>
+ <h2>Hinweise</h2>${w.length?`<ul class="plain">${w.slice(0,7).map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')}</ul>`:'<ul class="plain"><li class="g">Alles im grünen Bereich.</li></ul>'}</div></div>
+ ${NET.league.feed.length?`<h2>Aus der Liga</h2>${feedList(NET.league.feed.filter(e=>!e.me).slice(0,4))}<div class="btns"><button class="sm" data-act="goto" data-t="liga">Zur Liga</button></div>`:''}
+ <h2>Nächste Wettkämpfe</h2>${up.length?`<ol class="ladder">${up.map(st).join('')}</ol>`:'<p class="meta">Die Saison ist vorbei, bald startet die nächste.</p>'}
+ <h2>Wochenbericht</h2><div class="log">${S.log.map(l=>`<article><h3>${String(l.w).replace(" · ",", ")}</h3><ul>${l.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></article>`).join('')}</div>`;
 }
-function stat(k,l,v,inv){const c=v<30?'bad':v<50?'warn':k==='fit'||k==='mor'?'good':'';return `<div class="st"><span>${tip(k,l)}</span>${bar(v,c)}<b>${Math.round(v)}</b></div>`}
+function stat(k,l,v,inv){const c=k==='fit'||k==='mor'?(v<30?'bad':v<50?'warn':'good'):'';return `<div class="st"><span>${tip(k,l)}</span>${bar(v,c)}<b>${Math.round(v)}</b></div>`}
 function chip(a,d,i){const [n,dv,r]=ELEM[d][i],s=elState(a,d,i),p=s==='wip'?Math.round((a.sk[d]-(r-15))/15*100):0;return `<span class="chip ${s}" ${s==='wip'?`style="--p:${p}%"`:''} tabindex="0" data-tip="${esc(`${n}: D ${dv.toFixed(1)}, benötigt ${DIS[d]} ${r}. ${s==='ok'?'Beherrscht.':s==='wip'?`Im Aufbau (${p} %), in der Kür riskant.`:'Noch gesperrt.'}`)}">${n}</span>`}
 function rKader(){
  const cap=capacity(),cnt=Array(S.slots).fill(0);
@@ -609,13 +715,13 @@ function rKader(){
  const head=`<tr><th>Athlet·in</th>${cnt.map((n,i)=>`<th class="${n>cap?'over':''}">${SLOTN[i]}<small>${i===S.blocked?'gesperrt':`${n} / ${cap} Plätze`}</small></th>`).join('')}<th class="n">Einheiten</th></tr>`;
  const rows=S.athletes.map(a=>{const p=S.plan[a.id]||[];const n=p.slice(0,S.slots).filter(Boolean).length;return `<tr><td><b>${esc(a.n)}</b><br><span class="meta">${a.inj?`<span class="bad">verletzt (${a.inj} W.)</span>`:`Frische ${Math.round(a.fit)}`}</span></td>${cnt.map((x,i)=>`<td><select aria-label="${esc(a.n)} ${SLOTN[i]}" data-ch="plan" data-a="${a.id}" data-i="${i}" ${a.inj?'disabled':''}>${Object.entries(TRN).map(([k,v])=>`<option value="${k}" ${p[i]===k?'selected':''}>${v}</option>`).join('')}</select></td>`).join('')}<td class="n ${n>=3?'warnc':''}">${n}</td></tr>`}).join('');
  return `<h2>Trainingsplan</h2><p class="meta">Teile jede Person pro Trainingsabend einer Disziplin zu: ${tip('gerade','Gerade')}, ${tip('spirale','Spirale')}, ${tip('sprung','Sprung')} oder ${tip('kond','Kondition')}. Pro Slot trainieren höchstens ${cap} (${tip('cap','Kapazität')}); bei Überbuchung die Ersten in der Liste. Drei Einheiten pro Woche drücken auf Frische und Moral. Eine ${tip('massage','Massage')} (CHF ${MASSAGE_FEE}) braucht keinen Platz und bringt Frische und Moral zurück.</p>
- <div class="scroll panel plan"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+ <div class="scroll panel band plan"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>
  <h2>Kader</h2><div class="cards">${S.athletes.map(athCard).join('')}</div>`;
 }
 function athCard(a){
  const f=fitInfo(a);
- return `<article class="card"><header><h3>${esc(a.n)}</h3><span class="meta">${a.age} J. · ${Math.round(a.h)} cm${a.gr?' · wächst':''}${a.starts?` · ${a.starts} Starts, Bestwert ${f2(a.best)}`:''}</span></header>
- <label class="meta">Rad <select data-ch="wheel" data-a="${a.id}"><option value="">kein Rad</option>${S.wheels.map(w=>`<option value="${w.id}" ${w.id===a.wid?'selected':''}>${w.size} cm · ${QN[w.q-1]} · ${Math.round(w.cond)} %</option>`).join('')}</select></label>
+ return `<article class="card"><header><h3>${esc(a.n)}</h3><span class="meta">${a.age} J., ${Math.round(a.h)} cm${a.gr?', wächst':''}${a.starts?`<br>${a.starts} Starts, Bestwert ${f2(a.best)}`:''}</span></header>
+ <label class="meta">Rad <select data-ch="wheel" data-a="${a.id}"><option value="">kein Rad</option>${S.wheels.map(w=>`<option value="${w.id}" ${w.id===a.wid?'selected':''}>${w.size} cm, ${QN[w.q-1]}, ${Math.round(w.cond)} %</option>`).join('')}</select></label>
  <p class="fit">${tip('size','Passform')}: <b class="${f.st?'bad':'ok'}">${f.txt}</b> <span class="meta">(ideal ${ideal(a)} cm)</span></p>
  <div class="stats">${stat('gerade','Gerade',a.sk.gerade)}${stat('spirale','Spirale',a.sk.spirale)}${stat('sprung','Sprung',a.sk.sprung)}${stat('ten','Körperspannung',a.ten)}${stat('nerv','Nervenstärke',a.nerv)}${stat('aus','Ausdauer',a.aus)}${stat('fit','Frische',a.fit)}${stat('mor','Moral',a.mor)}</div>
  <div class="tree">${Object.keys(DIS).map(d=>`<div><b>${DIS[d]}</b>${ELEM[d].map((e,i)=>chip(a,d,i)).join('')}</div>`).join('')}</div>
@@ -626,59 +732,68 @@ const sellVal=w=>Math.round(QP[w.q-1]*w.cond/100*.45/10)*10;
 function rGeraete(){
  const sizes=[];for(let z=190;z<=235;z+=5)sizes.push(z);
  const cards=S.wheels.map(w=>{const us=S.athletes.filter(a=>a.wid===w.id);const r=24+(w.size-190)/45*10;return `<article class="card wcard"><div class="wrow"><svg viewBox="-36 -36 72 72" aria-hidden="true">${wheelG(r,false)}</svg><div><h3>Rad ${w.size} cm</h3><span class="meta">${tip('q',QN[w.q-1])}</span></div></div>
- <div class="st" style="margin-top:10px"><span>${tip('cond','Zustand')}</span>${bar(w.cond,w.cond<30?'bad':w.cond<55?'warn':'good')}<b>${Math.round(w.cond)}</b></div>
+ <div class="st"><span>${tip('cond','Zustand')}</span>${bar(w.cond,w.cond<30?'bad':w.cond<55?'warn':'good')}<b>${Math.round(w.cond)}</b></div>
  <p class="meta">${us.length?'Genutzt von '+us.map(a=>`${esc(a.n)} (${fitInfo(a).txt})`).join(', '):'Niemandem zugeteilt.'}</p>
  <div class="btns"><button class="sm" data-act="rep" data-w="${w.id}" ${w.cond>=99?'disabled':''}>Reparieren ${chf(repCost(w))}</button><button class="sm" data-act="sell" data-w="${w.id}">Verkaufen +${chf(sellVal(w))}</button></div></article>`}).join('');
  const need=S.athletes.map(a=>`<tr><td>${esc(a.n)}</td><td class="n">${Math.round(a.h)} cm</td><td class="n">${ideal(a)} cm</td><td class="${fitInfo(a).st?'bad':'ok'}">${fitInfo(a).txt}</td></tr>`).join('');
  return `<div class="grid2"><div><h2>Räder im Geräteraum</h2><div class="cards">${cards||'<p>Keine Räder vorhanden.</p>'}</div></div>
  <div><h2>Rad kaufen</h2><div class="panel"><p class="meta">${tip('size','Radgrösse')}: Körpergrösse + 45 cm. Jugendliche wachsen, ein etwas grösseres Rad hält länger.</p>
- <div class="btns"><label>Grösse <select id="bsize">${sizes.map(z=>`<option value="${z}">${z} cm</option>`).join('')}</select></label><label>Qualität <select id="bq">${QN.map((q,i)=>`<option value="${i+1}">${q} · ${chf(QP[i])}</option>`).join('')}</select></label></div>
+ <div class="btns"><label>Grösse <select id="bsize">${sizes.map(z=>`<option value="${z}">${z} cm</option>`).join('')}</select></label><label>Qualität <select id="bq">${QN.map((q,i)=>`<option value="${i+1}">${q}, ${chf(QP[i])}</option>`).join('')}</select></label></div>
  <div class="btns"><button class="blue" data-act="buy">Kaufen</button></div></div>
  <h2>Wer braucht welches Rad?</h2><div class="scroll panel"><table><thead><tr><th>Name</th><th class="n">Grösse</th><th class="n">Ideal</th><th>Aktuell</th></tr></thead><tbody>${need}</tbody></table></div></div></div>`;
 }
 function rComp(){
  const nc=nextComp();if(selW===null||selW<S.week)selW=nc?nc.w:null;
  const list=CAL.map(c=>{const k=keyOf(c),r=S.res[k],past=c.w<S.week,el=true,reg=S.reg[k]||[];
-  let stt=past?(r?`Platz ${r.rank} von ${r.n} · ${esc(r.who)}`:'nicht gestartet'):(el?(reg.length?`${reg.length} gemeldet`:'offen'):'nicht qualifiziert');
-  return `<li class="${c.w===S.week?'now':''} ${c.w===selW?'sel':''}"><span class="wk">${c.w}</span><div><b>${c.n}</b> <span class="lvl l${c.lv}">${LV[c.lv].n}</span><small>${c.d==='mk'?tip('mk','Mehrkampf'):DIS[c.d]} · ${stt}</small></div>${past?`<button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button>`:`<button class="sm" data-act="selc" data-w="${c.w}">${c.w===selW?'gewählt':'Kür'}</button>`}</li>`}).join('');
+  let stt=past?(r?`Platz ${r.rank} von ${r.n}, ${esc(r.who)}`:'nicht gestartet'):(el?(reg.length?`${reg.length} gemeldet`:'offen'):'nicht qualifiziert');
+  return `<li class="${c.w===S.week?'now':''} ${c.w===selW?'sel':''}"><span class="wk">${c.w}</span><div><b>${c.n}</b> <span class="lvl l${c.lv}">${LV[c.lv].n}</span><small>${c.d==='mk'?tip('mk','Mehrkampf'):DIS[c.d]}, ${stt}</small></div>${past?`<button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button>`:`<button class="sm" data-act="selc" data-w="${c.w}">${c.w===selW?'gewählt':'Kür'}</button>`}</li>`}).join('');
  const c=CAL.find(x=>x.w===selW);
  return `<div class="grid2"><div><h2>${tip('kuer','Kür-Editor')}</h2>${c?rEditor(c):'<p>Kein Wettkampf mehr in dieser Saison.</p>'}</div><div><h2>Saison ${S.season}</h2><ul class="cal">${list}</ul></div></div>`;
 }
 function rEditor(c){
  const lv=LV[c.lv],k=keyOf(c),ds=dsOf(c),mk=c.d==='mk';
- const head=`<div class="panel" style="margin-bottom:12px"><h3>${c.n} · ${mk?tip('mk','Mehrkampf'):DIS[c.d]}</h3><p class="meta">Woche ${c.w} · ${lv.n} · Startgeld ${chf(lv.fee*MKF(c))} pro Start · ${lv.field} Gegner, Schnitt etwa ${f2(lv.f*totOf(c))} Punkte · Preisgeld Platz 1 bis 3: ${lv.pz.map(v=>chf(v*MKF(c))).join(' / ')}</p><p class="meta">Wer diesen Wettkampf schon geturnt hat, ist mit seinen Punkten im Feld dabei.</p><div class="btns"><button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button></div></div>`;
+ const head=`<div class="panel ehead"><h3>${c.n}</h3><p class="meta">${mk?tip('mk','Mehrkampf'):DIS[c.d]}, Woche ${c.w}, ${lv.n}. Startgeld ${chf(lv.fee*MKF(c))} pro Start.<br>${lv.field} Gegner, Schnitt etwa ${f2(lv.f*totOf(c))} Punkte. Preisgeld Platz 1 bis 3: ${lv.pz.map(v=>chf(v*MKF(c))).join(' / ')}.</p><p class="meta">Wer diesen Wettkampf schon geturnt hat, ist mit seinen Punkten im Feld dabei.</p><div class="btns"><button class="sm" data-act="olr" data-w="${c.w}">Online-Rangliste</button></div></div>`;
  const reg=S.reg[k]||[];
  const used=reg.map(e=>e.aid),free=S.athletes.filter(a=>!used.includes(a.id)&&!a.inj);
  const boxes=reg.map((e,j)=>{const a=ath(e.aid);if(!a)return '';
   let tD=0,tE=0,tF=0,tX=0;
   const parts=ds.map(d=>{const el=e.el[d]||[];
-   const chips=ELEM[d].map((x,i)=>{const s=elState(a,d,i),on=el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-d="${d}" data-i="${i}" aria-pressed="${on>=0}" ${s==='lock'?'disabled':''}>${on>=0?`<span class="o">${on+1}</span>`:''}${x[0]}<small>D ${(x[1]*(e.tac==='risk'?1.1:1)).toFixed(2)} · Sturz ${Math.round(fallP(a,d,i,e.tac,c.lv)*100)} %${s==='wip'?' · im Aufbau':''}</small></button>`}).join('');
+   const chips=ELEM[d].map((x,i)=>{const s=elState(a,d,i),on=el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-d="${d}" data-i="${i}" aria-pressed="${on>=0}" ${s==='lock'?'disabled':''}>${on>=0?`<span class="o">${on+1}</span>`:''}${x[0]}<small>D ${(x[1]*(e.tac==='risk'?1.1:1)).toFixed(2)}, Sturz ${Math.round(fallP(a,d,i,e.tac,c.lv)*100)} %${s==='wip'?', im Aufbau':''}</small></button>`}).join('');
    const D=el.reduce((t,i)=>t+ELEM[d][i][1]*(e.tac==='risk'?1.1:1),0),E=estE(a,d,el,e.tac);
    const ps=el.map(i=>fallP(a,d,i,e.tac,c.lv)),ef=ps.reduce((t,p)=>t+p,0);
    const exp=el.length?D-el.reduce((t,i,n)=>t+ps[n]*ELEM[d][i][1]*.5,0)+E-ef*1.3:0;
    tD+=D;tE+=E;tF+=ef;tX+=exp;
-   return `${mk?`<h3 style="margin:12px 0 0;font-size:18px">${DIS[d]} <span class="meta">${Math.round(a.sk[d])}${el.length?` · erwartet ≈ ${f2(exp)}`:' · <span class="bad">noch keine Elemente</span>'}</span></h3>`:''}<div class="elc">${chips}</div><p class="meta">Max. ${KMAX[d]} ${d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge.</p>`}).join('');
-  return `<div class="starter"><div class="card-h" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(a.n)} <span class="meta">${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(' · ')} · Nerven ${Math.round(a.nerv)} · Frische ${Math.round(a.fit)} · Rad ${fitInfo(a).txt}</span></b><button class="sm" data-act="unreg" data-k="${k}" data-j="${j}">Entfernen</button></div>
-  <div class="seg" style="margin-top:8px"><button data-act="tac" data-k="${k}" data-j="${j}" data-t="safe" aria-pressed="${e.tac==='safe'}">${tip('safe','Sicher durchturnen')}</button><button data-act="tac" data-k="${k}" data-j="${j}" data-t="risk" aria-pressed="${e.tac==='risk'}">${tip('risk','Volles Risiko')}</button></div>
+   return `${mk?`<h3 class="dh">${DIS[d]} <span class="meta">${Math.round(a.sk[d])}${el.length?`, erwartet ≈ ${f2(exp)}`:', <span class="bad">noch keine Elemente</span>'}</span></h3>`:''}<div class="elc">${chips}</div><p class="meta">Max. ${KMAX[d]} ${d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge.</p>`}).join('');
+  return `<div class="starter"><div class="shead"><div><h3>${esc(a.n)}</h3><span class="meta">${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(', ')}, Nerven ${Math.round(a.nerv)}, Frische ${Math.round(a.fit)}, Rad ${fitInfo(a).txt}</span></div><button class="sm" data-act="unreg" data-k="${k}" data-j="${j}">Entfernen</button></div>
+  <div class="seg"><button data-act="tac" data-k="${k}" data-j="${j}" data-t="safe" aria-pressed="${e.tac==='safe'}">${tip('safe','Sicher durchturnen')}</button><button data-act="tac" data-k="${k}" data-j="${j}" data-t="risk" aria-pressed="${e.tac==='risk'}">${tip('risk','Volles Risiko')}</button></div>
   ${parts}<p class="meta">Gegen Ende einer Kür sinkt die Ausdauer${mk?', und jede weitere Disziplin startet etwas müder':''}.</p>
   <div class="sum"><span>${tip('D','D-Note')} <b>${f2(tD)}</b></span><span>${tip('E','E-Note')} ≈ <b>${f2(tE)}</b></span><span>${tip('fall','Stürze')} ≈ <b>${tF.toFixed(1)}</b></span><span>Erwartet ≈ <b>${f2(tX)}</b></span></div></div>`}).join('');
  return head+boxes+(reg.length<3?`<div class="btns"><select id="addA" aria-label="Athlet·in melden">${free.map(a=>`<option value="${a.id}">${esc(a.n)} (${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(', ')})</option>`).join('')}</select><button class="blue" data-act="addreg" data-k="${k}" ${free.length?'':'disabled'}>Melden</button></div><p class="meta">Bis zu 3 Starts pro Wettkampf.</p>`:'');
+}
+function ago(t){const m=Math.max(0,Math.round(((NET.league.now||Date.now())-t)/60000));return m<2?'gerade eben':m<60?`vor ${m} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} Tag${Math.round(m/1440)>1?'en':''}`}
+function feedList(f){return f.length?`<ol class="feed">${f.map(e=>`<li class="${e.me?'me':''}"><span>${esc(e.t)}</span><time class="meta">${ago(e.at)}</time></li>`).join('')}</ol>`:'<p class="meta">Noch nichts los in der Liga.</p>'}
+function rLiga(){
+ const L=NET.league,k=v=>v===undefined||v===null?'':v;
+ const rows=L.clubs.map(c=>{const s=c.st||{};return `<tr class="${c.me?'me':''}"><td><b>${esc(c.club)}</b>${c.me?' <span class="pill">Du</span>':''}<br><span class="meta">aktiv ${ago(c.seen)}</span></td><td class="n">${s.season?`${s.season} / ${s.week}`:''}</td><td class="n">${k(s.prestige)}</td><td class="n">${s.money!==undefined?chf(s.money):''}</td><td class="n">${k(s.ath)}</td><td class="n">${k(s.coaches)}</td><td class="n">${k(s.sponsors)}</td><td class="n">${s.best?f2(s.best):''}</td><td class="n">${k(s.champ)}</td></tr>`}).join('');
+ return `<div class="liga"><div><h2>Vereine</h2>${L.clubs.length?`<div class="scroll panel band"><table><thead><tr><th>Verein</th><th class="n">Saison / Woche</th><th class="n">Prestige</th><th class="n">Kontostand</th><th class="n">Kader</th><th class="n">Trainer</th><th class="n">Sponsoren</th><th class="n">Bestwert</th><th class="n">Int. Siege</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="meta">Noch keine anderen Vereine aktiv.</p>'}
+ <p class="meta">Sortiert nach Prestige. Angezeigt werden Vereine, die in den letzten 14 Tagen gespielt haben. Die Zahlen meldet jeder Verein am Ende jeder Woche.</p></div>
+ <div><h2>Was läuft in der Liga</h2>${feedList(L.feed)}<div class="btns"><button class="sm" data-act="liga-r">Aktualisieren</button></div></div></div>`;
 }
 function rVerein(){
  const b=budget(),inc=sum(b.inc),exp=sum(b.exp);
  const row=(l,v,s)=>`<tr><td>${esc(l)}</td><td class="n ${s<0?'bad':''}">${s<0?'−':'+'}${chf(v).replace('−','')}</td></tr>`;
  const mx=Math.max(1,...S.hist.map(h=>Math.abs(h.bal)));
  const canHost=S.prestige>=20&&S.hosted!==S.season&&!compNow();
- return `<div class="grid2"><div><h2>Wochenbudget</h2><div class="scroll panel"><table><tbody>${b.inc.map(x=>row(x[0],x[1],1)).join('')}${b.exp.map(x=>row(x[0],x[1],-1)).join('')}<tr><td><b>Saldo pro Woche</b></td><td class="n ${inc-exp<0?'bad':'ok'}"><b>${chf(inc-exp)}</b></td></tr></tbody></table></div>
+ return `<div class="grid2"><div><h2>Wochenbudget</h2><div class="scroll panel band"><table><tbody>${b.inc.map(x=>row(x[0],x[1],1)).join('')}${b.exp.map(x=>row(x[0],x[1],-1)).join('')}<tr><td><b>Saldo pro Woche</b></td><td class="n ${inc-exp<0?'bad':'ok'}"><b>${chf(inc-exp)}</b></td></tr></tbody></table></div>
  <p class="meta">Dazu kommen Startgelder und Preisgelder an Wettkämpfen, Rad-Käufe und Reparaturen.</p>
- <h3 style="margin-top:20px">Kontostand, letzte ${S.hist.length} Wochen</h3>${S.hist.length?`<div class="chart">${S.hist.map(h=>`<i class="${h.bal<0?'neg':''}" style="height:${Math.abs(h.bal)/mx*100}%" data-tip="${h.l}: ${chf(h.bal)} (Woche ${chf(h.net)})"></i>`).join('')}</div>`:'<p class="meta">Noch keine abgeschlossene Woche.</p>'}
- <h2>Sponsoren</h2><div class="panel">${S.sponsors.map(p=>`<p><b>${esc(p.n)}</b> · ${chf(p.pw)} pro Woche · noch ${p.left} Wochen</p>`).join('')||'<p>Keine Sponsoren.</p>'}
- <h3>Angebote</h3>${S.offers.sp.filter(p=>!NET.taken.has(p.n)).map(p=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(p.n)}</b> · ${chf(p.pw)}/Woche · ${p.left} Wochen</span><button class="sm" data-act="spon" data-n="${esc(p.n)}" ${S.sponsors.length>=3?'disabled':''}>Annehmen</button></div>`).join('')||'<p class="meta">Keine Angebote. Neue alle 4 Wochen, bessere mit mehr Prestige.</p>'}${S.sponsors.length>=3?'<p class="meta">Maximal 3 Sponsoren gleichzeitig.</p>':''}${NET.on?'<p class="meta">Mehrspieler: Jeder Sponsor kann nur bei einem Verein unter Vertrag sein. Wer zuerst annimmt, bekommt ihn.</p>':''}</div></div>
- <div><h2>Trainer</h2><div class="panel">${S.coaches.map(c=>`<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${c.sal?chf(c.sal)+'/Woche':'ehrenamtlich'}</span><button class="sm" data-act="fire" data-i="${esc(c.id)}">Entlassen</button></div>`).join('')||'<p class="bad">Kein Trainer: Training nur mit 2 Plätzen pro Slot.</p>'}
- <h3>Auf dem Markt</h3>${NET.coaches.map(c=>{const lock=S.prestige<CO_PRES[c.lv];return `<div class="wrow" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px"><span><b>${esc(c.n)}</b> · Stufe ${c.lv} · ${c.foc==='all'?'Allrounder':DIS[c.foc]} · ${chf(c.sal)}/Woche${lock?` <span class="meta">(ab ${CO_PRES[c.lv]} Prestige)</span>`:''}</span><button class="sm" data-act="hire" data-i="${esc(c.id)}" ${S.coaches.length>=3||lock?'disabled':''}>Einstellen</button></div>`}).join('')}<p class="meta">Jeder Trainer bringt +2 Plätze pro Slot und schnelleren Fortschritt (Spezialisten in ihrer Disziplin stärker). Maximal 3.${NET.on?' Mehrspieler: Alle Vereine teilen sich diesen Trainermarkt. Entlassene Trainer kommen zurück auf den Markt.':''}</p></div>
- <h2>Halle &amp; Nachwuchs</h2><div class="panel"><p>${tip('slot','Hallen-Slots')}: <b>${S.slots}</b> (${SLOTN.slice(0,S.slots).join(', ')}) · CHF 60 pro Slot und Woche</p><div class="btns"><button class="sm" data-act="slot+" ${S.slots>=MAXSLOT?'disabled':''}>Slot dazumieten</button><button class="sm" data-act="slot-" ${S.slots<=1?'disabled':''}>Slot abgeben</button></div>
- <p style="margin-top:14px">Schnuppertraining: Kinder probieren das Rad aus, nächste Woche wollen 1 bis 2 beitreten. Kosten CHF 150.</p><div class="btns"><button class="sm" data-act="schnupper" ${S.schnupper||S.athletes.length>=MAXK?'disabled':''}>${S.schnupper?'Geplant':'Schnuppertraining starten'}</button></div>
- <p style="margin-top:14px">Heimwettkampf ausrichten: ab 20 Prestige, einmal pro Saison, in einer Woche ohne eigenen Wettkampf.</p><div class="btns"><button class="sm blue" data-act="host" ${canHost?'':'disabled'}>${S.hosted===S.season?'Diese Saison schon ausgerichtet':'Heimwettkampf planen'}</button></div></div>
+ <h3 class="mt">Kontostand${S.hist.length?`, letzte ${S.hist.length>1?S.hist.length+' Wochen':'Woche'}`:''}</h3>${S.hist.length?`<div class="chart">${S.hist.map(h=>`<i class="${h.bal<0?'neg':''}" style="height:${Math.abs(h.bal)/mx*100}%" data-tip="${h.l}: ${chf(h.bal)} (Woche ${chf(h.net)})"></i>`).join('')}</div>`:'<p class="meta">Noch keine abgeschlossene Woche.</p>'}
+ <h2>Sponsoren</h2><div class="panel">${S.sponsors.map(p=>`<div class="line"><b>${esc(p.n)}</b><span>${chf(p.pw)} pro Woche, noch ${p.left} Wochen</span></div>`).join('')||'<p>Keine Sponsoren.</p>'}
+ <h3>Angebote</h3>${S.offers.sp.filter(p=>!NET.taken.has(p.n)).map(p=>`<div class="line"><span><b>${esc(p.n)}</b><br>${chf(p.pw)} pro Woche, ${p.left} Wochen</span><button class="sm" data-act="spon" data-n="${esc(p.n)}" ${S.sponsors.length>=3?'disabled':''}>Annehmen</button></div>`).join('')||'<p class="meta">Keine Angebote. Neue alle 4 Wochen, bessere mit mehr Prestige.</p>'}${S.sponsors.length>=3?'<p class="meta">Maximal 3 Sponsoren gleichzeitig.</p>':''}${NET.on?'<p class="meta">Mehrspieler: Jeder Sponsor kann nur bei einem Verein unter Vertrag sein. Wer zuerst annimmt, bekommt ihn.</p>':''}</div></div>
+ <div><h2>Trainer</h2><div class="panel">${S.coaches.map(c=>`<div class="line"><span><b>${esc(c.n)}</b><br>Stufe ${c.lv}, ${c.foc==='all'?'Allrounder':DIS[c.foc]}, ${c.sal?chf(c.sal)+' pro Woche':'ehrenamtlich'}</span><button class="sm" data-act="fire" data-i="${esc(c.id)}">Entlassen</button></div>`).join('')||'<p class="bad">Kein Trainer: Training nur mit 2 Plätzen pro Slot.</p>'}
+ <h3>Auf dem Markt</h3>${NET.coaches.map(c=>{const lock=S.prestige<CO_PRES[c.lv];return `<div class="line"><span><b>${esc(c.n)}</b><br>Stufe ${c.lv}, ${c.foc==='all'?'Allrounder':DIS[c.foc]}, ${chf(c.sal)} pro Woche${lock?` <span class="meta">(ab ${CO_PRES[c.lv]} Prestige)</span>`:''}</span><button class="sm" data-act="hire" data-i="${esc(c.id)}" ${S.coaches.length>=3||lock?'disabled':''}>Einstellen</button></div>`}).join('')}<p class="meta">Jeder Trainer bringt +2 Plätze pro Slot und schnelleren Fortschritt (Spezialisten in ihrer Disziplin stärker). Maximal 3.${NET.on?' Mehrspieler: Alle Vereine teilen sich diesen Trainermarkt. Entlassene Trainer kommen zurück auf den Markt.':''}</p></div>
+ <h2>Halle &amp; Nachwuchs</h2><div class="panel"><p>${tip('slot','Hallen-Slots')}: <b>${S.slots}</b> (${SLOTN.slice(0,S.slots).join(', ')}), CHF 60 pro Slot und Woche</p><div class="btns"><button class="sm" data-act="slot+" ${S.slots>=MAXSLOT?'disabled':''}>Slot dazumieten</button><button class="sm" data-act="slot-" ${S.slots<=1?'disabled':''}>Slot abgeben</button></div>
+ <p class="mt">Schnuppertraining: Kinder probieren das Rad aus, nächste Woche wollen 1 bis 2 beitreten. Kosten CHF 150.</p><div class="btns"><button class="sm" data-act="schnupper" ${S.schnupper||S.athletes.length>=MAXK?'disabled':''}>${S.schnupper?'Geplant':'Schnuppertraining starten'}</button></div>
+ <p class="mt">Heimwettkampf ausrichten: ab 20 Prestige, einmal pro Saison, in einer Woche ohne eigenen Wettkampf.</p><div class="btns"><button class="sm blue" data-act="host" ${canHost?'':'disabled'}>${S.hosted===S.season?'Diese Saison schon ausgerichtet':'Heimwettkampf planen'}</button></div></div>
  <h2>Verein</h2><div class="panel"><label>Vereinsname <input type="text" id="clubn" value="${esc(S.club)}" maxlength="40"></label><div class="btns"><button class="sm" data-act="rename">Speichern</button><button class="sm" data-act="new">Neues Spiel</button></div><p class="meta">Der Spielstand wird automatisch in diesem Browser gespeichert. Wettkampfergebnisse, Sponsoren, Trainer und Vereinswechsel laufen über den Server.</p></div></div></div>`;
 }
 
@@ -687,24 +802,24 @@ function closeModal(){$('#modal').hidden=true;$('#mbox').innerHTML='';nextEvent(
 
 function startLive(c,reg,gh){
  const R=runComp(c,reg,gh);live={R,i:0,frames:[]};
- modal(`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">${c.n} · ${dn(c)} <span class="lvl l${c.lv}">${LV[c.lv].n}</span></h2><button class="sm" data-act="skip" id="skipb">Überspringen</button></div>
- <div class="lgrid" style="margin-top:12px"><div class="lstage"><svg viewBox="-130 -130 260 260" class="lw ${dsOf(c)[0]}" id="lw" aria-hidden="true">${wheelG(110)}</svg><b id="lwho">Einturnen…</b><div class="st" style="grid-template-columns:5.5em minmax(0,1fr)"><span>${tip('aus','Ausdauer')}</span><span class="bar"><i id="lstam" class="good" style="width:100%"></i></span></div><div class="score" id="lscore"></div></div>
+ modal(`<div class="lhead"><h2>${c.n}: ${dn(c)} <span class="lvl l${c.lv}">${LV[c.lv].n}</span></h2><button class="sm" data-act="skip" id="skipb">Überspringen</button></div>
+ <div class="lgrid"><div class="lstage"><svg viewBox="-130 -130 260 260" class="lw ${dsOf(c)[0]}" id="lw" aria-hidden="true">${wheelG(110)}</svg><b id="lwho">Einturnen…</b><div class="st"><span>${tip('aus','Ausdauer')}</span><span class="bar"><i id="lstam" class="good" style="width:100%"></i></span></div><div class="score" id="lscore"></div></div>
  <ol class="ticker" id="ltick" aria-live="polite"></ol></div><div id="lrank"></div>`);
  const F=live.frames,add=(t,cls)=>{const li=document.createElement('li');li.className=cls||'';li.innerHTML=t;$('#ltick').prepend(li)};
  F.push(()=>add(`Wettkampftag in der Halle: ${R.n} Starts. ${R.ours.length} aus dem eigenen Verein${R.ng?`, ${R.ng} von anderen Spielern (deren Punkte stehen schon fest)`:''}.`,'s'));
  const mk=c.d==='mk',tac=o=>o.tac==='risk'?'Volles Risiko':'Sicher durchturnen';
  R.ours.forEach(o=>{
   let sub=0;
-  F.push(()=>{$('#lwho').textContent=`${o.name} · ${tac(o)}`;$('#lscore').innerHTML='';add(`<b>${esc(o.name)}</b> grüsst die Kampfrichter. Taktik: ${tac(o)}.`,'s')});
+  F.push(()=>{$('#lwho').textContent=`${o.name}: ${tac(o)}`;$('#lscore').innerHTML='';add(`<b>${esc(o.name)}</b> grüsst die Kampfrichter. Taktik: ${tac(o)}.`,'s')});
   o.parts.forEach(pt=>{
    let D=0;
-   F.push(()=>{$('#lw').setAttribute('class',`lw run ${pt.d}`);$('#lstam').style.width='100%';$('#lscore').innerHTML=`${mk?DIS[pt.d]+' · ':''}D 0.00`;if(mk)add(`${esc(o.name)}: ${DIS[pt.d]}`,'s')});
-   pt.steps.forEach(s=>F.push(()=>{D+=s.d;$('#lstam').style.width=s.stam+'%';$('#lstam').className=s.stam<30?'bad':s.stam<55?'warn':'good';$('#lscore').innerHTML=`${mk?DIS[pt.d]+' · ':''}D ${f2(D)}`;add(s.fell?`${s.n}: <b>Sturz!</b> Das Element zählt nur halb (Risiko war ${Math.round(s.p*100)} %).`:`${s.n} sauber gestanden, D ${f2(s.d)}.`,s.fell?'f':'')}));
+   F.push(()=>{$('#lw').setAttribute('class',`lw run ${pt.d}`);$('#lstam').style.width='100%';$('#lscore').innerHTML=`${mk?DIS[pt.d]+': ':''}D 0.00`;if(mk)add(`${esc(o.name)}: ${DIS[pt.d]}`,'s')});
+   pt.steps.forEach(s=>F.push(()=>{D+=s.d;$('#lstam').style.width=s.stam+'%';$('#lstam').className=s.stam<30?'bad':s.stam<55?'warn':'good';$('#lscore').innerHTML=`${mk?DIS[pt.d]+': ':''}D ${f2(D)}`;add(s.fell?`${s.n}: <b>Sturz!</b> Das Element zählt nur halb (Risiko war ${Math.round(s.p*100)} %).`:`${s.n} sauber gestanden, D ${f2(s.d)}.`,s.fell?'f':'')}));
    if(mk)F.push(()=>{sub+=pt.total;$('#lw').setAttribute('class',`lw ${pt.d}`);add(`${DIS[pt.d]}: D ${f2(pt.D)} + E ${f2(pt.E)}${pt.falls?` − ${pt.falls.toFixed(1)}`:''} = <b>${f2(pt.total)}</b> · Zwischenstand ${f2(sub)}`,'s')});
   });
-  F.push(()=>{$('#lw').classList.remove('run');$('#lscore').innerHTML=`D ${f2(o.D)} · E ${f2(o.E)}${o.falls?` · Abzug −${o.falls.toFixed(1)}`:''}<span class="tot">${f2(o.total)}</span>`;add(`Kampfrichter: D ${f2(o.D)} + E ${f2(o.E)}${o.falls?` − ${o.falls.toFixed(1)} Sturzabzug`:''} = <b>${f2(o.total)}</b> Punkte. Schlussrang ${o.rank} von ${R.n}.`,'s')});
+  F.push(()=>{$('#lw').classList.remove('run');$('#lscore').innerHTML=`D ${f2(o.D)}, E ${f2(o.E)}${o.falls?`, Abzug −${o.falls.toFixed(1)}`:''}<span class="tot">${f2(o.total)}</span>`;add(`Kampfrichter: D ${f2(o.D)} + E ${f2(o.E)}${o.falls?` − ${o.falls.toFixed(1)} Sturzabzug`:''} = <b>${f2(o.total)}</b> Punkte. Schlussrang ${o.rank} von ${R.n}.`,'s')});
  });
- F.push(()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();$('#lrank').innerHTML=`<h3 style="margin-top:16px">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':r.gh?'gh':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}${r.gh?' <span class="lvl l1">Spieler</span>':''}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
+ F.push(()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();$('#lrank').innerHTML=`<h3 class="mt">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':r.gh?'gh':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}${r.gh?' <span class="pill">Spieler</span>':''}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
  const play=()=>{if(!live)return;if(live.i<live.frames.length){live.frames[live.i++]();timer=setTimeout(play,matchMedia('(prefers-reduced-motion:reduce)').matches?250:850)}};
  play();
 }
@@ -722,16 +837,17 @@ function migrate(s){
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('[data-tab],[data-act],#next');if(!t)return;
  if(t.id==='next'){nextWeek();return}
- if(t.dataset.tab){tab=t.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();if(tab==='verein')refreshMarket();return}
+ if(t.dataset.tab){tab=t.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();if(tab==='verein')refreshMarket();if(tab==='liga')refreshLeague();return}
  const A=t.dataset.act,d=t.dataset;let rr=true;
  const reg=d.k?(S.reg[d.k]||(S.reg[d.k]=[])):null;
  switch(A){
- case 'goto':tab=d.t;if(d.w)selW=+d.w;break;
+ case 'goto':tab=d.t;if(d.w)selW=+d.w;if(tab==='liga')refreshLeague();break;
+ case 'liga-r':refreshLeague();return;
  case 'selc':selW=+d.w;break;
  case 'ev':{const ch=curEv[2][+d.i];if(ch[2])return;ch[1]();S.events.shift();if(wrep.length){S.log[0]&&S.log[0].items.push(...wrep);wrep=[]}save();render();closeModal();return}
  case 'skip':skipLive();return;
  case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);
-  api('results',{id:R.c.id,season:S.season,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});$('#modal').hidden=true;endWeek();return}
+  api('results',{id:R.c.id,cn:R.c.n,rank:Math.min(...R.ours.map(o=>o.rank||99)),season:S.season,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});$('#modal').hidden=true;endWeek();return}
  case 'kick':modal(`<h2>Austritt</h2><p>Soll ${esc(ath(+d.a).n)} den Verein verlassen? Das lässt sich nicht rückgängig machen.</p><div class="btns"><button class="pri" data-act="kick-go" data-a="${d.a}">Ja, austreten</button><button data-act="close">Abbrechen</button></div>`);return;
  case 'kick-go':S.athletes=S.athletes.filter(a=>a.id!==+d.a);delete S.plan[d.a];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==+d.a);$('#modal').hidden=true;break;
  case 'close':closeModal();return;
@@ -805,12 +921,13 @@ document.addEventListener('mouseover',e=>{const el=e.target.closest('[data-tip]'
 document.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el)showTip(el);else tipEl.hidden=true});
 document.addEventListener('scroll',()=>tipEl.hidden=true,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&$('#mbox [data-act=close]'))closeModal()});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['uebersicht','kader','geraete','wettkaempfe','verein'].includes(h)&&h!==tab){tab=h;render()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==tab){tab=h;render()}});
 
+setInterval(()=>{if(NET.on&&document.visibilityState==='visible'&&$('#modal').hidden&&(tab==='liga'||tab==='uebersicht'))refreshLeague()},60000);
 function start(data){
  S=data&&data.v?migrate(data):load();
  if(!S)newGame();
- const h=location.hash.slice(1);if(['uebersicht','kader','geraete','wettkaempfe','verein'].includes(h))tab=h;
+ const h=location.hash.slice(1);if(TABS.includes(h))tab=h;
  render();
  netInit(); // Ereignisse und Konkurs-Anzeige erst, wenn der Server erreichbar ist
 }
