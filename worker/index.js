@@ -7,7 +7,7 @@ const IDLE_MS = 14 * 24 * 3600 * 1000; // nach 14 Tagen Inaktivität werden Spon
 // Generation der Spielwelt. Weicht die gespeicherte Generation davon ab, löscht der Server beim
 // ersten Aufruf einmalig alle Daten, und jeder Browser setzt seinen Spielstand beim Verbinden zurück.
 // Für einen weiteren Neustart der Liga einfach diesen Wert ändern und neu deployen.
-const GEN = '2026-12-11';
+const GEN = '2026-12-11b';
 const FEED_MAX = 40;
 const MIN_FREE_COACHES = 8;
 const VN = ['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne'];
