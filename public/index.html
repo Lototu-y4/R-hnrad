@@ -498,15 +498,22 @@ function simStarter(a,c,e){
  const parts=dsOf(c).map((d,k)=>simPart(a,c,e,d,k)),s=f=>parts.reduce((t,p)=>t+p[f],0);
  return {aid:a.id,name:a.n,tac:e.tac,parts,D:s('D'),E:s('E'),falls:s('falls'),total:s('total')};
 }
-function runComp(c,reg,gh=[]){
+// Zufall mit festem Startwert: alle Vereine sehen am selben Wettkampf dasselbe Gegnerfeld
+function seeded(s){let h=1779033703;for(const ch of s)h=Math.imul(h^ch.charCodeAt(0),3432918353)>>>0;return()=>{h=(h+0x6D2B79F5)>>>0;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function runComp(c,reg,gh=[],others=0){
  const lv=LV[c.lv],tot=totOf(c);
  const ours=reg.map(e=>simStarter(ath(e.aid),c,e));
- // Ergebnisse anderer Spieler ersetzen gleich viele computergesteuerte Gegner
- const all=gh.map(g=>({n:`${g.n} · ${g.club}`,sc:g.t,me:false,gh:true}));
- for(let i=0;i<Math.max(0,lv.field-gh.length);i++){const g=(Math.random()+Math.random()+Math.random()-1.5)/.5;all.push({n:c.lv===2?`${nm()} (${pick(NAT)})`:`${nm()} (${pick(CLUBS)})`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
- ours.forEach(o=>all.push({n:`${o.name} · ${S.club}`,sc:o.total,me:true,o}));
+ const rng=seeded(S.season+'-'+c.id+'-'+(S.gen||'')),rp=a=>a[Math.floor(rng()*a.length)],npc=[];
+ for(let i=0;i<lv.field;i++){const g=(rng()+rng()+rng()-1.5)/.5;npc.push({n:`${rp(VN)} ${rp(NN)} (${c.lv===2?rp(NAT):rp(CLUBS)})`,sc:Math.max(1,lv.f*tot+g*.07*tot),me:false})}
+ const R={c,ours,npc,others};rankComp(R,gh);return R;
+}
+// Rangliste aus dem festen Feld, den anderen Spieler-Vereinen und den eigenen Starts
+function rankComp(R,gh){
+ const all=R.npc.slice();
+ gh.forEach(g=>all.push({n:`${g.n} (${g.club})`,sc:g.t,me:false,gh:true}));
+ R.ours.forEach(o=>all.push({n:`${o.name} (${S.club})`,sc:o.total,me:true,o}));
  all.sort((x,y)=>y.sc-x.sc);all.forEach((r,i)=>{r.rank=i+1;if(r.o)r.o.rank=i+1});
- return {c,ours,all,n:all.length,ng:gh.length};
+ Object.assign(R,{all,n:all.length,ng:gh.length});
 }
 function applyComp(R){
  const c=R.c,lv=LV[c.lv];
@@ -596,11 +603,7 @@ async function nextWeek(){
  if(!mk.ok){NET.on=false;netBadge();offlineModal();return}
  setMarket(mk);
  if(c){
-  const reg=regOk(c);
-  if(reg.length){
-   busy=true;$('#next').disabled=true;const r=await api('results?id='+c.id);busy=false;$('#next').disabled=false;
-   startLive(c,reg,r.ok?(r.entries||[]).filter(e=>!e.me):[]);return}
-  wrep.push(`${c.n} (${dn(c)}): Der Verein hat niemanden gemeldet.`);
+  busy=true;$('#next').disabled=true;await compLobby(c,regOk(c));busy=false;$('#next').disabled=false;return;
  }
  endWeek();
 }
@@ -798,15 +801,56 @@ function rVerein(){
 }
 
 function modal(h){$('#mbox').innerHTML=h;$('#modal').hidden=false;const f=$('#mbox button');if(f)f.focus()}
+// Gemeinsamer Start: Bereit melden und warten, bis alle Vereine online bereit sind (höchstens 3 Minuten)
+let lobby=null;
+async function compLobby(c,reg){
+ const go=reg.length>0;
+ const r=await api('compready',{id:c.id,season:S.season,week:S.week,ready:true,skip:!go,status:netStatus()});
+ if(!r.ok){NET.on=false;netBadge();offlineModal();return}
+ if(!go){wrep.push(`${c.n} (${dn(c)}): Der Verein hat niemanden gemeldet.`);endWeek();return}
+ if(r.started&&r.mine!=='go'){
+  // Zu spät: der gemeinsame Start ist vorbei, die Resultate der anderen stehen fest
+  const rr=await api(`results?id=${c.id}&season=${S.season}`);
+  startLive(c,reg,rr.ok?(rr.entries||[]).filter(e=>!e.me):[],0);return}
+ if(r.started){startLive(c,reg,[],r.others||0);return}
+ lobby={c,reg,end:Date.now()+(r.first+r.limit-r.now)};
+ modal(`<h2>${esc(c.n)}: ${dn(c)}</h2><p>Alle Vereine turnen diesen Wettkampf gleichzeitig. Er startet, sobald alle Vereine online bereit sind, spätestens in <b id="lbt"></b>.</p>
+ <h3 class="mt">Bereit</h3><ul class="plain" id="lbr"></ul><h3 class="mt">Warten auf</h3><ul class="plain" id="lbw"></ul>
+ <div class="btns"><button data-act="lobby-back">Zurück zur Planung</button></div>`);
+ lobbyShow(r);lobbyTick();
+}
+function lobbyShow(r){
+ if(!lobby)return;
+ if(r.started){const L=lobby;lobby=null;clearTimeout(L.t);startLive(L.c,L.reg,[],r.others||0);return}
+ lobby.end=Date.now()+(r.first+r.limit-r.now);
+ const li=x=>`<li>${esc(x.club)}${x.week?`, Saison ${x.season}, Woche ${x.week}`:''}</li>`;
+ $('#lbr').innerHTML='<li class="r">Dein Verein</li>'+r.ready.map(li).join('');
+ $('#lbw').innerHTML=r.waiting.length?r.waiting.map(li).join(''):'<li>Niemand mehr, gleich geht es los.</li>';
+}
+function lobbyTick(){
+ if(!lobby)return;
+ if($('#modal').hidden||!$('#lbt')){lobbyBack();return}
+ const s=Math.max(0,Math.ceil((lobby.end-Date.now())/1000));$('#lbt').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+ lobby.n=(lobby.n||0)+1;
+ if(lobby.n%3===1)api(`compsync?id=${lobby.c.id}&season=${S.season}`).then(r=>{if(r.ok)lobbyShow(r)});
+ lobby.t=setTimeout(lobbyTick,1000);
+}
+function lobbyBack(){
+ if(!lobby)return;const L=lobby;lobby=null;clearTimeout(L.t);
+ api('compready',{id:L.c.id,season:S.season,week:S.week,ready:false});
+}
 function closeModal(){$('#modal').hidden=true;$('#mbox').innerHTML='';nextEvent()}
 
-function startLive(c,reg,gh){
- const R=runComp(c,reg,gh);live={R,i:0,frames:[]};
+function startLive(c,reg,gh,others=0){
+ const R=runComp(c,reg,gh,others);live={R,i:0,frames:[]};
+ // Die eigenen Punkte stehen fest: gleich melden, damit die anderen sie in ihrer Rangliste haben
+ const post=early=>api('results',{early,id:c.id,cn:c.n,rank:early?0:Math.min(...R.ours.map(o=>o.rank||99)),season:S.season,week:S.week,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});
+ R.post=post;if(others)post(true);
  modal(`<div class="lhead"><h2>${c.n}: ${dn(c)} <span class="lvl l${c.lv}">${LV[c.lv].n}</span></h2><button class="sm" data-act="skip" id="skipb">Überspringen</button></div>
  <div class="lgrid"><div class="lstage"><svg viewBox="-130 -130 260 260" class="lw ${dsOf(c)[0]}" id="lw" aria-hidden="true">${wheelG(110)}</svg><b id="lwho">Einturnen…</b><div class="st"><span>${tip('aus','Ausdauer')}</span><span class="bar"><i id="lstam" class="good" style="width:100%"></i></span></div><div class="score" id="lscore"></div></div>
  <ol class="ticker" id="ltick" aria-live="polite"></ol></div><div id="lrank"></div>`);
  const F=live.frames,add=(t,cls)=>{const li=document.createElement('li');li.className=cls||'';li.innerHTML=t;$('#ltick').prepend(li)};
- F.push(()=>add(`Wettkampftag in der Halle: ${R.n} Starts. ${R.ours.length} aus dem eigenen Verein${R.ng?`, ${R.ng} von anderen Spielern (deren Punkte stehen schon fest)`:''}.`,'s'));
+ F.push(()=>add(`Wettkampftag in der Halle: ${R.ours.length} Start${R.ours.length>1?'s':''} aus dem eigenen Verein${others?`. ${others} weitere${others>1?' Vereine turnen':'r Verein turnt'} gleichzeitig mit`:R.ng?`, dazu ${R.ng} Resultate anderer Vereine`:''}.`,'s'));
  const mk=c.d==='mk',tac=o=>o.tac==='risk'?'Volles Risiko':'Sicher durchturnen';
  R.ours.forEach(o=>{
   let sub=0;
@@ -817,9 +861,17 @@ function startLive(c,reg,gh){
    pt.steps.forEach(s=>F.push(()=>{D+=s.d;$('#lstam').style.width=s.stam+'%';$('#lstam').className=s.stam<30?'bad':s.stam<55?'warn':'good';$('#lscore').innerHTML=`${mk?DIS[pt.d]+': ':''}D ${f2(D)}`;add(s.fell?`${s.n}: <b>Sturz!</b> Das Element zählt nur halb (Risiko war ${Math.round(s.p*100)} %).`:`${s.n} sauber gestanden, D ${f2(s.d)}.`,s.fell?'f':'')}));
    if(mk)F.push(()=>{sub+=pt.total;$('#lw').setAttribute('class',`lw ${pt.d}`);add(`${DIS[pt.d]}: D ${f2(pt.D)} + E ${f2(pt.E)}${pt.falls?` − ${pt.falls.toFixed(1)}`:''} = <b>${f2(pt.total)}</b> · Zwischenstand ${f2(sub)}`,'s')});
   });
-  F.push(()=>{$('#lw').classList.remove('run');$('#lscore').innerHTML=`D ${f2(o.D)}, E ${f2(o.E)}${o.falls?`, Abzug −${o.falls.toFixed(1)}`:''}<span class="tot">${f2(o.total)}</span>`;add(`Kampfrichter: D ${f2(o.D)} + E ${f2(o.E)}${o.falls?` − ${o.falls.toFixed(1)} Sturzabzug`:''} = <b>${f2(o.total)}</b> Punkte. Schlussrang ${o.rank} von ${R.n}.`,'s')});
+  F.push(()=>{$('#lw').classList.remove('run');$('#lscore').innerHTML=`D ${f2(o.D)}, E ${f2(o.E)}${o.falls?`, Abzug −${o.falls.toFixed(1)}`:''}<span class="tot">${f2(o.total)}</span>`;add(`Kampfrichter: D ${f2(o.D)} + E ${f2(o.E)}${o.falls?` − ${o.falls.toFixed(1)} Sturzabzug`:''} = <b>${f2(o.total)}</b> Punkte.`,'s')});
  });
- F.push(()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();$('#lrank').innerHTML=`<h3 class="mt">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':r.gh?'gh':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}${r.gh?' <span class="pill">Spieler</span>':''}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
+ F.push(async()=>{$('#lw').classList.remove('run');const sk=$('#skipb');if(sk)sk.remove();
+  if(others){
+   // Auf die Resultate der gleichzeitig turnenden Vereine warten (höchstens 60 Sekunden)
+   $('#lrank').innerHTML='<p class="mt" id="lwait">Die anderen Vereine turnen noch. Die Rangliste folgt, sobald alle Resultate da sind.</p>';
+   let gh=[];for(let t=0;t<30&&live&&live.R===R;t++){const r=await api(`results?id=${c.id}&season=${S.season}`);if(r.ok){gh=(r.entries||[]).filter(e=>!e.me);if(!r.waiting)break}await new Promise(f=>setTimeout(f,2000))}
+   if(!live||live.R!==R)return;rankComp(R,gh);
+  }
+  R.ours.forEach(o=>add(`${esc(o.name)}: Schlussrang ${o.rank} von ${R.n}.`,'s'));
+  $('#lrank').innerHTML=`<h3 class="mt">Rangliste</h3><div class="rank scroll"><table><thead><tr><th class="n">Rang</th><th>Name</th><th class="n">Punkte</th></tr></thead><tbody>${R.all.map(r=>`<tr class="${r.me?'me':r.gh?'gh':''}"><td class="n">${r.rank}</td><td>${esc(r.n)}${r.gh?' <span class="pill">Spieler</span>':''}</td><td class="n">${f2(r.sc)}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="pri" data-act="live-done">Weiter zur Wochenauswertung</button></div>`;add('Siegerehrung. Die Rangliste ist da.','s')});
  const play=()=>{if(!live)return;if(live.i<live.frames.length){live.frames[live.i++]();timer=setTimeout(play,matchMedia('(prefers-reduced-motion:reduce)').matches?250:850)}};
  play();
 }
@@ -847,7 +899,8 @@ document.addEventListener('click',ev=>{
  case 'ev':{const ch=curEv[2][+d.i];if(ch[2])return;ch[1]();S.events.shift();if(wrep.length){S.log[0]&&S.log[0].items.push(...wrep);wrep=[]}save();render();closeModal();return}
  case 'skip':skipLive();return;
  case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);
-  api('results',{id:R.c.id,cn:R.c.n,rank:Math.min(...R.ours.map(o=>o.rank||99)),season:S.season,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});$('#modal').hidden=true;endWeek();return}
+  R.post(false);$('#modal').hidden=true;endWeek();return}
+ case 'lobby-back':lobbyBack();$('#modal').hidden=true;$('#mbox').innerHTML='';return;
  case 'kick':modal(`<h2>Austritt</h2><p>Soll ${esc(ath(+d.a).n)} den Verein verlassen? Das lässt sich nicht rückgängig machen.</p><div class="btns"><button class="pri" data-act="kick-go" data-a="${d.a}">Ja, austreten</button><button data-act="close">Abbrechen</button></div>`);return;
  case 'kick-go':S.athletes=S.athletes.filter(a=>a.id!==+d.a);delete S.plan[d.a];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==+d.a);$('#modal').hidden=true;break;
  case 'close':closeModal();return;

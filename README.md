@@ -23,6 +23,14 @@ können bis zu etwa 10 Freunde gemeinsam spielen.
   Verein meldet diese Zahlen am Ende jeder Woche. Daneben steht ein Liveticker: neue Vereine,
   verpflichtete Sponsoren und Trainer, Wettkampfresultate, Vereinswechsel und abgeschlossene Saisons.
   Die neuesten Meldungen der anderen stehen auch in der Übersicht unter «Aus der Liga».
+- **Gemeinsame Wettkämpfe:** Die Wochen zwischen den Wettkämpfen plant jeder Verein in seinem eigenen
+  Tempo. Wer eine Wettkampfwoche erreicht und «Wettkampf turnen» klickt, meldet sich bereit und sieht,
+  auf welche Vereine noch gewartet wird. Der Wettkampf startet für alle gleichzeitig, sobald alle Vereine,
+  die online sind und den Wettkampf noch vor sich haben, bereit sind, spätestens 3 Minuten nach dem
+  ersten (`COMP_WAIT_MS` in `worker/index.js`). Alle turnen gegen dasselbe Feld computergesteuerter
+  Gegner und sehen am Schluss dieselbe Rangliste. Wer niemanden gemeldet hat, wird nicht abgewartet.
+  Wer erst nach dem Start kommt, turnt allein gegen das Feld und die bereits feststehenden Resultate.
+  Als online gilt, wer in den letzten 90 Sekunden mit dem Server Kontakt hatte.
 - Wer 14 Tage nicht spielt, gibt seine Sponsoren und Trainer automatisch wieder frei.
 - **Neustart der Liga:** In `worker/index.js` steht `const GEN = '…'`. Weicht dieser Wert von der
   gespeicherten Generation ab, löscht der Server beim ersten Aufruf nach dem Deploy einmalig alle Daten

@@ -7,8 +7,14 @@ const IDLE_MS = 14 * 24 * 3600 * 1000; // nach 14 Tagen Inaktivität werden Spon
 // Generation der Spielwelt. Weicht die gespeicherte Generation davon ab, löscht der Server beim
 // ersten Aufruf einmalig alle Daten, und jeder Browser setzt seinen Spielstand beim Verbinden zurück.
 // Für einen weiteren Neustart der Liga einfach diesen Wert ändern und neu deployen.
-const GEN = '2026-12-11b';
+const GEN = '2026-12-12';
 const FEED_MAX = 40;
+// Gemeinsame Wettkämpfe: Wer eine Wettkampfwoche erreicht, meldet sich bereit. Der Wettkampf startet
+// für alle gleichzeitig, sobald alle Vereine online bereit sind, spätestens COMP_WAIT_MS nach dem ersten.
+// Die Wochen dazwischen spielt jeder Verein in seinem eigenen Tempo.
+const COMP_WAIT_MS = 3 * 60 * 1000;
+const ONLINE_MS = 90 * 1000;
+const SEEN_EVERY = 30 * 1000;
 const MIN_FREE_COACHES = 8;
 const VN = ['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne'];
 const NN = ['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler','Suter','Widmer','Arnold'];
@@ -43,7 +49,54 @@ export class Hub extends DurableObject {
     }
     while (st.coaches.filter(c => !c.owner).length < MIN_FREE_COACHES) st.coaches.push(newCoach(st));
     st.feed = st.feed || [];
+    st.comps = st.comps || {};
     return st;
+  }
+  online(st, now) {
+    return Object.entries(st.players).filter(([, p]) => now - p.seen < ONLINE_MS).map(([pid]) => pid);
+  }
+  comp(st, season, id, week) {
+    const key = season + '-' + id;
+    if (!st.comps[key]) {
+      st.comps[key] = { season, week, ready: {}, first: 0, started: 0, parts: [], done: [] };
+      const keys = Object.keys(st.comps);
+      if (keys.length > 30) delete st.comps[keys[0]];
+    }
+    return st.comps[key];
+  }
+  // Auf wen wird gewartet? Vereine online, die diesen Wettkampf noch vor sich haben und nicht bereit sind
+  waitFor(st, k, now) {
+    return this.online(st, now).filter(pid => {
+      if (k.ready[pid] || k.done.includes(pid)) return false;
+      const s = st.players[pid].st;
+      if (s && (s.season > k.season || (s.season === k.season && s.week > k.week))) return false;
+      return true;
+    });
+  }
+  // Wer offline gegangen ist, zählt vor dem Start nicht mehr als bereit
+  prune(st, k, now) {
+    if (k.started) return;
+    const on = new Set(this.online(st, now));
+    for (const p of Object.keys(k.ready)) if (!on.has(p)) delete k.ready[p];
+    if (!Object.keys(k.ready).length) k.first = 0;
+  }
+  tryStart(st, k, now) {
+    if (k.started || !k.first) return false;
+    if (this.waitFor(st, k, now).length && now - k.first < COMP_WAIT_MS) return false;
+    k.started = now;
+    k.parts = Object.keys(k.ready).filter(pid => k.ready[pid] === 'go');
+    return true;
+  }
+  compView(st, k, pid, now) {
+    const who = p => {
+      const v = st.players[p];
+      return { club: v.club, season: v.st?.season || 0, week: v.st?.week || 0, ready: !!k.ready[p] };
+    };
+    return {
+      started: !!k.started, others: k.started ? k.parts.filter(p => p !== pid).length : 0, first: k.first, limit: COMP_WAIT_MS, now, mine: k.ready[pid] || null,
+      ready: Object.keys(k.ready).filter(p => st.players[p] && p !== pid).map(who),
+      waiting: this.waitFor(st, k, now).filter(p => p !== pid).map(who)
+    };
   }
   // Aktivitäten der Vereine, für alle sichtbar (neueste zuerst)
   log(st, pid, t) {
@@ -86,9 +139,11 @@ export class Hub extends DurableObject {
     if (!/^[A-Za-z0-9-]{8,64}$/.test(pid)) return json({ error: 'pid fehlt' }, 400);
 
     const st = await this.state();
+    const now = Date.now();
     const isNew = !st.players[pid];
     const me = st.players[pid] || (st.players[pid] = { club: 'Verein', seen: 0 });
-    me.seen = Date.now();
+    let dirty = isNew || req.method === 'POST';
+    if (now - me.seen > SEEN_EVERY) { me.seen = now; dirty = true; }
     let out;
 
     switch (req.method + ' ' + path) {
@@ -101,6 +156,7 @@ export class Hub extends DurableObject {
           else if (old !== club && club !== DEF && old !== DEF && old !== 'Verein') this.log(st, pid, `${old} heisst jetzt ${club}`);
         }
         this.status(me, body.status);
+        me.seen = now;
         // Bestehende Spielstände: was der Spieler schon hat, für ihn reservieren (falls frei)
         const hold = body.hold || {};
         (hold.sponsors || []).slice(0, 5).forEach(n => { n = str(n, 60); if (n && !st.sponsors[n]) st.sponsors[n] = pid; });
@@ -109,8 +165,36 @@ export class Hub extends DurableObject {
         break;
       }
       case 'GET market':
+        me.seen = now; dirty = true;
         out = json({ ok: true, ...this.market(st, pid) });
         break;
+      case 'POST compready': {
+        // Bereit (go), ohne eigene Meldung durchgelassen (skip) oder nicht mehr bereit
+        const id = str(body.id, 40), season = Math.floor(+body.season) || 0, week = Math.floor(+body.week) || 0;
+        if (!/^[a-z0-9-]{1,40}$/.test(id) || !season || !week) { out = json({ error: 'id' }, 400); break; }
+        me.seen = now;
+        if (body.status) this.status(me, body.status);
+        const k = this.comp(st, season, id, week);
+        this.prune(st, k, now);
+        if (!k.started) {
+          if (body.ready) { k.ready[pid] = body.skip ? 'skip' : 'go'; if (!k.first) k.first = now; }
+          else delete k.ready[pid];
+          if (!Object.keys(k.ready).length) k.first = 0;
+          this.tryStart(st, k, now);
+        }
+        out = json({ ok: true, ...this.compView(st, k, pid, now) });
+        break;
+      }
+      case 'GET compsync': {
+        const id = str(url.searchParams.get('id'), 40), season = Math.floor(+url.searchParams.get('season')) || 0;
+        const k = st.comps[season + '-' + id];
+        if (!k) { out = json({ ok: true, started: false, first: 0, limit: COMP_WAIT_MS, now, mine: null, ready: [], waiting: [] }); break; }
+        const n0 = Object.keys(k.ready).length;
+        this.prune(st, k, now);
+        if (this.tryStart(st, k, now) || Object.keys(k.ready).length !== n0) dirty = true;
+        out = json({ ok: true, ...this.compView(st, k, pid, now) });
+        break;
+      }
       case 'POST status':
         this.status(me, body.status);
         if (body.season_end) this.log(st, pid, `${me.club} hat Saison ${me.st?.season - 1 || 1} abgeschlossen`);
@@ -172,27 +256,35 @@ export class Hub extends DurableObject {
         // Ergebnis eines Wettkampfs ablegen. Pro Verein und Wettkampf zählt nur das letzte Ergebnis.
         const id = str(body.id, 40);
         if (!/^[a-z0-9-]{1,40}$/.test(id)) { out = json({ error: 'id' }, 400); break; }
-        const key = 'r:' + id, list = ((await this.ctx.storage.get(key)) || []).filter(e => e.pid !== pid);
+        const season = Math.floor(+body.season) || 1;
+        const key = 'r:' + id, list = ((await this.ctx.storage.get(key)) || []).filter(e => !(e.pid === pid && e.s === season));
+        const k = this.comp(st, season, id, Math.floor(+body.week) || 0);
+        if (!k.done.includes(pid)) k.done.push(pid);
         (Array.isArray(body.entries) ? body.entries : []).slice(0, 3).forEach(e => {
           const t = +e.t;
-          if (Number.isFinite(t) && t >= 0 && t < 100) list.push({ pid, club: me.club, n: str(e.n, 40), t: Math.round(t * 100) / 100, s: Math.floor(+body.season) || 1, at: Date.now() });
+          if (Number.isFinite(t) && t >= 0 && t < 100) list.push({ pid, club: me.club, n: str(e.n, 40), t: Math.round(t * 100) / 100, s: season, at: now });
         });
-        await this.ctx.storage.put(key, list.slice(-60));
-        const mine = list.filter(e => e.pid === pid).sort((x, y) => y.t - x.t)[0];
-        if (mine) this.log(st, pid, `${me.club} am Wettkampf ${str(body.cn, 40) || id}: bestes Resultat ${mine.t.toFixed(2)} (${mine.n})${body.rank ? `, Platz ${Math.floor(+body.rank)}` : ''}`);
+        await this.ctx.storage.put(key, list.slice(-90));
+        const mine = list.filter(e => e.pid === pid && e.s === season).sort((x, y) => y.t - x.t)[0];
+        if (mine && !body.early) this.log(st, pid, `${me.club} am Wettkampf ${str(body.cn, 40) || id}: bestes Resultat ${mine.t.toFixed(2)} (${mine.n})${body.rank ? `, Platz ${Math.floor(+body.rank)}` : ''}`);
         out = json({ ok: true });
         break;
       }
       case 'GET results': {
         const id = str(url.searchParams.get('id'), 40);
-        const list = /^[a-z0-9-]{1,40}$/.test(id) ? ((await this.ctx.storage.get('r:' + id)) || []) : [];
-        out = json({ ok: true, entries: list.map(({ pid: p, ...e }) => ({ ...e, me: p === pid })).sort((a, b) => b.t - a.t) });
+        const season = Math.floor(+url.searchParams.get('season')) || 0;
+        let list = /^[a-z0-9-]{1,40}$/.test(id) ? ((await this.ctx.storage.get('r:' + id)) || []) : [];
+        if (season) list = list.filter(e => e.s === season);
+        // Teilnehmer des gemeinsamen Starts, deren Resultat noch fehlt
+        const k = st.comps[season + '-' + id];
+        const waiting = k && k.started ? k.parts.filter(p => p !== pid && !k.done.includes(p)).length : 0;
+        out = json({ ok: true, waiting, entries: list.map(({ pid: p, ...e }) => ({ ...e, me: p === pid })).sort((a, b) => b.t - a.t) });
         break;
       }
       default:
         out = json({ error: 'not found' }, 404);
     }
-    await this.ctx.storage.put('state', st);
+    if (dirty || !['GET compsync', 'GET results', 'GET clubs'].includes(req.method + ' ' + path)) await this.ctx.storage.put('state', st);
     return out;
   }
 }
