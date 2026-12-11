@@ -30,10 +30,16 @@ können bis zu etwa 10 Freunde gemeinsam spielen.
   Schnelldurchlauf mit dem bestehenden Trainingsplan und den gemeldeten Starts auf.
 - **Gemeinsame Wettkämpfe:** Weil alle in derselben Woche sind, turnen alle einen Wettkampf gleichzeitig,
   nämlich am Ende der Wettkampfwoche. Alle turnen gegen dasselbe Feld computergesteuerter Gegner und sehen
-  am Schluss dieselbe Rangliste mit allen Spieler-Vereinen.
+  am Schluss dieselbe Rangliste mit allen Spieler-Vereinen. Jeder Start eines Spielers ersetzt einen
+  computergesteuerten Gegner; es bleiben aber immer mindestens 4 Bots im Feld.
+- **Pause und Zurücksetzen:** Unter «Finanzen & Verein» kann jeder Verein das Spiel für alle pausieren und
+  fortsetzen (der Counter bleibt stehen) oder nach einer Rückfrage für alle zurücksetzen. Zurücksetzen
+  löscht alle Daten auf dem Server; alle Browser beginnen danach in Saison 1, Woche 1 und zeigen
+  «Neustart der Liga».
 - **Lernbaum:** Jedes Element hat einen Vorgänger. Ein Element ist erst lernbar, wenn der Vorgänger sitzt
   und die Disziplinstufe fast erreicht ist; gelernt wird über mehrere Trainings in dieser Disziplin.
-  Im Kader öffnet «Lernbaum» die Bäume für Gerade, Spirale und Sprung, dort wählt man das Lernziel.
+  Im Kader öffnet «Lernbaum» den Baum (von oben nach unten, umschaltbar zwischen Gerade, Spirale und
+  Sprung). Ein Klick auf ein Element zeigt darunter, was es braucht; «Als Lernziel wählen» setzt das Ziel.
   An Verzweigungen (z. B. Kraft oder Flug) schliesst das erste gelernte Element die anderen Äste aus.
   In die Kür kommen nur gelernte Elemente. Ohne gewähltes Ziel nimmt der Trainer das einfachste freie
   Element, Entscheidungen überlässt er dem Verein.

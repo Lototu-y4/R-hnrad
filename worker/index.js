@@ -37,9 +37,12 @@ function newCoach(st) {
 
 export class Hub extends DurableObject {
   async state() {
-    if ((await this.ctx.storage.get('gen')) !== GEN) {
+    // Generation: GEN aus dem Code, nach einem Zurücksetzen im Spiel mit angehängtem Zeitstempel (GEN#…)
+    this.gen = await this.ctx.storage.get('gen');
+    if (String(this.gen || '').split('#')[0] !== GEN) {
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.put('gen', GEN);
+      this.gen = GEN;
     }
     const st = (await this.ctx.storage.get('state')) || { players: {}, sponsors: {}, coaches: [], nextCoach: 1 };
     const now = Date.now();
@@ -69,6 +72,12 @@ export class Hub extends DurableObject {
   tick(st, now) {
     const k = st.clock;
     let dirty = false;
+    // Pausiert: die Uhr steht, die Restzeit der Woche bleibt erhalten
+    if (k.paused) {
+      k.at = now - (WEEK_MS - k.left);
+      if (now - k.last > 20000) { k.last = now; dirty = true; }
+      return dirty;
+    }
     if (now - k.last > ONLINE_MS) { k.at += now - k.last; dirty = true; }
     while (now - k.at >= WEEK_MS) {
       k.at += WEEK_MS; k.week++;
@@ -80,7 +89,7 @@ export class Hub extends DurableObject {
   }
   clock(st, now) {
     const k = st.clock;
-    return { clock: { season: k.season, week: k.week, at: k.at, len: WEEK_MS }, now, online: this.online(st, now).length };
+    return { clock: { season: k.season, week: k.week, at: k.at, len: WEEK_MS, paused: !!k.paused, by: k.by || '' }, now, online: this.online(st, now).length, gen: this.gen };
   }
   // Aktivitäten der Vereine, für alle sichtbar (neueste zuerst)
   log(st, pid, t) {
@@ -111,7 +120,7 @@ export class Hub extends DurableObject {
       taken: Object.entries(st.sponsors).filter(([, o]) => o !== pid).map(([n]) => n),
       coaches: st.coaches.filter(c => !c.owner).map(({ owner, ...c }) => c),
       clubs: Object.values(st.players).filter(p => now - p.seen < IDLE_MS).length,
-      gen: GEN
+      gen: this.gen
     };
   }
 
@@ -153,6 +162,27 @@ export class Hub extends DurableObject {
         me.seen = now; dirty = true;
         out = json({ ok: true, ...this.market(st, pid), ...this.clock(st, now) });
         break;
+      case 'POST pause': {
+        // Pause und Fortsetzen gelten für alle Vereine
+        const k = st.clock;
+        if (body.pause && !k.paused) {
+          k.paused = true; k.left = Math.max(1000, WEEK_MS - (now - k.at)); k.by = me.club;
+          this.log(st, pid, `${me.club} hat das Spiel pausiert`);
+        } else if (!body.pause && k.paused) {
+          k.paused = false; k.at = now - (WEEK_MS - k.left); k.last = now; k.by = '';
+          this.log(st, pid, `${me.club} hat das Spiel fortgesetzt`);
+        }
+        out = json({ ok: true, ...this.clock(st, now) });
+        break;
+      }
+      case 'POST reset': {
+        // Spiel für alle zurücksetzen: alle Daten weg, neue Generation. Die Browser löschen dann ihre Spielstände.
+        if (body.confirm !== 'zuruecksetzen') { out = json({ error: 'confirm' }, 400); break; }
+        await this.ctx.storage.deleteAll();
+        this.gen = GEN + '#' + now;
+        await this.ctx.storage.put('gen', this.gen);
+        return json({ ok: true, gen: this.gen });
+      }
       case 'GET clock':
         out = json({ ok: true, ...this.clock(st, now) });
         break;
