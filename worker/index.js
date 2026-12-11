@@ -186,6 +186,63 @@ export class Hub extends DurableObject {
       case 'GET clock':
         out = json({ ok: true, ...this.clock(st, now) });
         break;
+      case 'POST status':
+        this.status(me, body.status);
+        if (body.season_end) this.log(st, pid, `${me.club} hat Saison ${me.st?.season - 1 || 1} abgeschlossen`);
+        out = json({ ok: true });
+        break;
+      case 'GET clubs': {
+        const now = Date.now();
+        const clubs = Object.entries(st.players).filter(([, p]) => now - p.seen < IDLE_MS && p.club !== 'Verein')
+          .map(([p, v]) => ({ club: v.club, seen: v.seen, st: v.st || null, me: p === pid }))
+          .sort((a, b) => (b.st?.prestige || 0) - (a.st?.prestige || 0));
+        const feed = st.feed.map(({ pid: p, ...e }) => ({ ...e, me: p === pid }));
+        out = json({ ok: true, clubs, feed, now });
+        break;
+      }
+      case 'POST claim': {
+        const id = str(body.id, 60);
+        if (body.kind === 'sponsor') {
+          if (st.sponsors[id] && st.sponsors[id] !== pid) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
+          if (st.sponsors[id] !== pid) this.log(st, pid, `${me.club} hat den Sponsor ${id} unter Vertrag genommen`);
+          st.sponsors[id] = pid;
+          out = json({ ok: true });
+        } else if (body.kind === 'coach') {
+          const c = st.coaches.find(x => x.id === id);
+          if (!c || (c.owner && c.owner !== pid)) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
+          if (c.owner !== pid) this.log(st, pid, `${me.club} hat ${c.n} (Trainer Stufe ${c.lv}) eingestellt`);
+          c.owner = pid;
+          const { owner, ...coach } = c;
+          out = json({ ok: true, coach });
+        } else out = json({ error: 'kind' }, 400);
+        break;
+      }
+      case 'POST release': {
+        const id = str(body.id, 60);
+        if (body.kind === 'sponsor' && st.sponsors[id] === pid) delete st.sponsors[id];
+        if (body.kind === 'coach') { const c = st.coaches.find(x => x.id === id && x.owner === pid); if (c) c.owner = null; }
+        out = json({ ok: true });
+        break;
+      }
+      case 'POST release-all':
+        this.releaseAll(st, pid);
+        out = json({ ok: true });
+        break;
+      case 'POST transfer': {
+        // Turner mit tiefer Moral wechselt zu einem zufälligen anderen aktiven Spieler
+        const a = body.a, size = JSON.stringify(a || '').length;
+        if (!a || typeof a !== 'object' || size > 3000) { out = json({ error: 'athlet' }, 400); break; }
+        const now = Date.now();
+        const others = Object.entries(st.players).filter(([p, v]) => p !== pid && now - v.seen < 7 * 24 * 3600 * 1000).map(([p]) => p);
+        const an = str(a.n, 40) || 'Ein Mitglied';
+        if (!others.length) { this.log(st, pid, `${an} hat ${me.club} verlassen`); out = json({ ok: true, to: null }); break; }
+        const to = pick(others);
+        this.log(st, pid, `${an} möchte von ${me.club} zu ${st.players[to].club} wechseln`);
+        st.inbox = st.inbox || {};
+        st.inbox[to] = [...(st.inbox[to] || []), { a, from: me.club }].slice(-10);
+        out = json({ ok: true, to: st.players[to].club });
+        break;
+      }
       case 'POST results': {
         // Ergebnis eines Wettkampfs ablegen. Pro Verein und Wettkampf zählt nur das letzte Ergebnis.
         const id = str(body.id, 40);

@@ -40,6 +40,8 @@ können bis zu etwa 10 Freunde gemeinsam spielen.
   und die Disziplinstufe fast erreicht ist; gelernt wird über mehrere Trainings in dieser Disziplin.
   Im Kader öffnet «Lernbaum» den Baum (von oben nach unten, umschaltbar zwischen Gerade, Spirale und
   Sprung). Ein Klick auf ein Element zeigt darunter, was es braucht; «Als Lernziel wählen» setzt das Ziel.
+  Das Ziel darf auch noch weit weg sein: Dann kommt der ganze Weg dorthin in die Warteliste und wird der
+  Reihe nach gelernt. Ist die Stufe für den nächsten Schritt noch zu tief, meldet der Wochenbericht das.
   An Verzweigungen (z. B. Kraft oder Flug) schliesst das erste gelernte Element die anderen Äste aus.
   In die Kür kommen nur gelernte Elemente. Ohne gewähltes Ziel nimmt der Trainer das einfachste freie
   Element, Entscheidungen überlässt er dem Verein.

@@ -145,6 +145,7 @@ p.meta { max-width: 75ch; }
 .tn.cur { border-color: var(--color-accent); border-width: 3px; background: linear-gradient(0deg, color-mix(in oklab, var(--color-accent) 25%, var(--color-paper)) var(--p), var(--color-paper) var(--p)); }
 .tn.can { border-color: var(--color-accent); background: linear-gradient(0deg, color-mix(in oklab, var(--color-accent) 15%, var(--color-paper)) var(--p), var(--color-paper) var(--p)); }
 .tn.lock { border-style: dashed; color: var(--color-muted); }
+.tn.q { border-color: var(--color-accent); border-style: double; border-width: 4px; }
 .tn.x { opacity: 0.4; text-decoration: line-through; border-style: dotted; }
 .tn.on { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .tn:hover { background-color: var(--color-paper-3); }
@@ -501,10 +502,25 @@ function shut(a,d,i){
  return false;
 }
 function canLearn(a,d,i){const e=ELEM[d][i];return !knows(a,d,i)&&(e[3]<0||knows(a,d,e[3]))&&!shut(a,d,i)&&a.sk[d]>=e[2]-15}
-function elState(a,d,i){return knows(a,d,i)?'ok':a.lern&&a.lern.d===d&&a.lern.i===i?'cur':shut(a,d,i)?'x':canLearn(a,d,i)?'can':'lock'}
+// Lernziel mit Warteliste: das Ziel darf auch noch zu weit weg sein; gelernt wird der Weg dorthin, von oben nach unten
+const goalOk=(a,d,i)=>!knows(a,d,i)&&!shut(a,d,i);
+function lpath(a,d,i){const P=[];for(let j=i;j>=0;j=ELEM[d][j][3])if(!knows(a,d,j))P.unshift(j);return P}
+const lstep=a=>a.lern?lpath(a,a.lern.d,a.lern.i)[0]:null;
+function elState(a,d,i){
+ if(knows(a,d,i))return 'ok';
+ if(a.lern&&a.lern.d===d){const P=lpath(a,d,a.lern.i);if(P[0]===i)return 'cur';if(P.includes(i))return 'q'}
+ return shut(a,d,i)?'x':canLearn(a,d,i)?'can':'lock';
+}
+// Äste, die man mit diesem Ziel für immer aufgibt
+function lostBy(a,d,i){
+ const L=[];for(const j of lpath(a,d,i)){const e=ELEM[d][j];if(e[4])ELEM[d].forEach((x,k)=>{if(x[3]===e[3]&&x[4]&&x[4]!==e[4])L.push(k)})}
+ return L;
+}
+const lgoalTxt=a=>{if(!a.lern)return '';const P=lpath(a,a.lern.d,a.lern.i),s=P[0],n=k=>ELEM[a.lern.d][k][0];
+ return P.length>1?`Lernt «${n(s)}» (${lprog(a,a.lern.d,s)} %), Ziel «${n(a.lern.i)}»`:`Lernt «${n(s)}» (${lprog(a,a.lern.d,s)} %)`};
 const lprog=(a,d,i)=>Math.min(99,Math.round((a.lp||{})[d+i]||0));
 function learn(a,d,i,rep){
- a.kn[d].push(i);delete (a.lp||{})[d+i];if(a.lern&&a.lern.d===d&&a.lern.i===i)a.lern=null;
+ a.kn[d].push(i);delete (a.lp||{})[d+i];if(a.lern&&!goalOk(a,a.lern.d,a.lern.i))a.lern=null;
  const e=ELEM[d][i];if(!rep)return;
  rep.push(`${a.n} hat «${e[0]}» gelernt (${DIS[d]}).`);
  const other=ELEM[d].filter(x=>x[3]===e[3]&&x[4]&&x[4]!==e[4]);
@@ -635,16 +651,19 @@ function trainWeek(rep){
     a.sk[d]=clamp(a.sk[d]+2.4*cb*a.tal*mf*ff*(1-st*.12)*Math.max(.25,1-a.sk[d]/125));
     a.ten=clamp(a.ten+.35*cb);a.nerv=clamp(a.nerv+.15);
     // Lernziel in dieser Disziplin voranbringen
-    if(!a.lern||!canLearn(a,a.lern.d,a.lern.i))a.lern=null;
+    if(a.lern&&!goalOk(a,a.lern.d,a.lern.i))a.lern=null;
     if(!a.lern)nextGoal(a,d,rep);
     if(a.lern&&a.lern.d===d){
-     const i=a.lern.i,e=ELEM[d][i];a.lp=a.lp||{};
-     a.lp[d+i]=(a.lp[d+i]||0)+22*cb*a.tal*mf*ff*(a.sk[d]>=e[2]?1:.55);
-     if(a.lp[d+i]>=100){learn(a,d,i,rep);nextGoal(a,d,rep)}
+     // Nächstes Element auf dem Weg zum Ziel; ist die Stufe noch zu tief, wartet es (Training hebt die Stufe)
+     const i=lstep(a),e=ELEM[d][i];a.lp=a.lp||{};
+     if(canLearn(a,d,i)){
+      a.lp[d+i]=(a.lp[d+i]||0)+22*cb*a.tal*mf*ff*(a.sk[d]>=e[2]?1:.55);
+      if(a.lp[d+i]>=100){const goal=a.lern.i;learn(a,d,i,rep);if(i===goal){a.lern=null;nextGoal(a,d,rep)}}
+     }else if(a.ask!=='w'+d+i){a.ask='w'+d+i;rep.push(`${a.n} arbeitet auf «${ELEM[d][a.lern.i][0]}» hin. Für den nächsten Schritt «${e[0]}» muss ${DIS[d]} zuerst auf ${e[2]-15} steigen.`)}
     }
    }
    a.fit=clamp(a.fit-11);
-   if(w&&d!=='kond')w.cond=Math.max(0,w.cond-((4-w.q)*.4+.3)); // Verschleiss pro Einheit am Rad
+   if(w&&d!=='kond')w.cond=Math.max(0,w.cond-((4-w.q)*.15+.1)); // Verschleiss pro Einheit am Rad (Qualität 1: 0.55, 3: 0.25 Prozentpunkte)
    const p=.006+st*.015+(a.fit<25?.04:0)+(w&&w.cond<25?.03:0);
    if(Math.random()<p){a.inj=rint(1,3);rep.push(`Verletzung: ${a.n} fällt ${a.inj} Woche${a.inj>1?'n':''} aus${st?' (Rad passt nicht)':''}.`);break}
   }
@@ -672,7 +691,7 @@ function rollEvent(rep){
 const EV={
  info:e=>[e.t,esc(e.x),[['OK',()=>{}]]],
  talent:e=>{const a=e.a,full=S.athletes.length>=MAXK;return [esc(e.t||'Talent im Probetraining'),`${esc(e.src||'')} <b>${esc(a.n)}</b>, ${a.age} Jahre, ${Math.round(a.h)} cm.<br>Gerade ${a.sk.gerade}, Spirale ${a.sk.spirale}, Sprung ${a.sk.sprung}, Körperspannung ${a.ten}, ${tip('tal','Talent')} ${a.tal>=1.1?'hoch':a.tal>=.95?'gut':'normal'}.<br>Mitgliederbeitrag: CHF 20 pro Woche.${full?'<br><b class="bad">Der Kader ist voll (12).</b>':''}`,[[full?'Kader voll':'Aufnehmen',()=>{if(full)return;S.athletes.push(a);autoWheel(a);S.plan[a.id]=['','','','',''];wrep.push(`${a.n} ist dem Verein beigetreten.`)},full],['Absagen',()=>{}]]]},
- binding:e=>{const w=S.wheels.find(x=>x.id===e.wid);return ['Bindung gerissen',`Kurz vor dem Wettkampf reisst am Rad ${w?w.size:'?'} cm von ${esc(e.an)} eine Fussbindung.`,[['Sofort reparieren (CHF 220)',()=>{S.money-=220}],['Provisorisch flicken (Zustand −30 %)',()=>{if(w)w.cond=Math.max(1,w.cond-30)}]]]},
+ binding:e=>{const w=S.wheels.find(x=>x.id===e.wid);return ['Bindung gerissen',`Kurz vor dem Wettkampf reisst am Rad ${w?w.size:'?'} cm von ${esc(e.an)} eine Fussbindung.`,[['Sofort reparieren (CHF 220)',()=>{S.money-=220}],['Provisorisch flicken (Zustand −20 %)',()=>{if(w)w.cond=Math.max(1,w.cond-20)}]]]},
  cake:()=>['Kuchenverkauf','Der Elternrat bietet an, am Wochenende einen Kuchenstand für die Vereinskasse zu machen. Ein Trainingsabend wird dafür etwas kürzer.',[['Gerne (+CHF 350, Moral +3)',()=>{S.money+=350;S.athletes.forEach(a=>a.mor=clamp(a.mor+3))}],['Lieber nicht',()=>{}]]],
  used:e=>['Gebrauchtes Rad im Angebot',`Ein Nachbarverein verkauft ein Rad mit ${e.size} cm, Qualität Verein, Zustand ${e.cond} %, für CHF 950.`,[['Kaufen (CHF 950)',()=>{S.money-=950;S.wheels.push({id:S.nid++,size:e.size,q:2,cond:e.cond})}],['Ablehnen',()=>{}]]]
 };
@@ -858,36 +877,41 @@ function chip(a,d,i){
  return `<span class="chip ${s}" ${st} tabindex="0" data-tip="${esc(t)}">${n}${ast?` <small>${ast}</small>`:''}</span>`;
 }
 // Lernbaum als Baum von oben nach unten. Ein Klick wählt ein Element, das Detailfeld darunter erklärt es.
-const TST={ok:'gelernt',cur:'Lernziel',can:'lernbar',lock:'noch zu früh',x:'ausgeschlossen'};
+const TST={ok:'gelernt',cur:'wird gelernt',q:'Warteliste',can:'lernbar',lock:'noch zu früh',x:'ausgeschlossen'};
 let tUI={aid:0,d:'gerade',sel:null};
 function tNode(a,d,i){
  const [n,dv,r,,ast]=ELEM[d][i],s=elState(a,d,i),p=lprog(a,d,i),on=tUI.sel===i;
  const ch=ELEM[d].map((e,k)=>k).filter(k=>ELEM[d][k][3]===i),dec=ch.filter(k=>ELEM[d][k][4]).length>1;
- const lab=s==='cur'?`Lernziel, ${p} %`:s==='lock'?`ab Stufe ${r}`:s==='can'&&p?`lernbar, ${p} %`:TST[s];
+ const goal=a.lern&&a.lern.d===d&&a.lern.i===i;
+ const lab=s==='cur'?`${goal?'Ziel, ':''}wird gelernt, ${p} %`:s==='q'?(goal?'Ziel':'Warteliste'):s==='lock'?`ab Stufe ${r}`:s==='can'&&p?`lernbar, ${p} %`:TST[s];
  return `<li>${ast?`<span class="ast">${ast}</span>`:''}<button class="tn ${s}${on?' on':''}" data-act="tsel" data-i="${i}" aria-pressed="${on}" style="--p:${s==='cur'||p?p:0}%"><b>${n}</b><small>D ${dv.toFixed(1)}</small><em>${lab}</em></button>${dec?'<span class="dec">Entscheidung</span>':''}${ch.length?`<ul>${ch.map(k=>tNode(a,d,k)).join('')}</ul>`:''}</li>`;
 }
 function tDetail(a,d){
  const i=tUI.sel;
- if(i==null)return `<p class="meta">Tippe auf ein Element, um zu sehen, was es braucht. Lernbar sind die umrandeten Elemente direkt unter einem gelernten.</p>`;
+ if(i==null)return `<p class="meta">Tippe auf ein Element, um zu sehen, was es braucht. Du kannst jedes Element wählen, das nicht ausgeschlossen ist: Ist es noch zu weit weg, kommt der ganze Weg dorthin in die Warteliste.</p>`;
  const [n,dv,r,par,ast]=ELEM[d][i],s=elState(a,d,i),p=lprog(a,d,i);
  const other=ast?ELEM[d].map((e,k)=>k).filter(k=>ELEM[d][k][3]===par&&ELEM[d][k][4]&&ELEM[d][k][4]!==ast):[];
  const why={ok:'Sitzt. Kann in jede Kür.',cur:`Wird gerade gelernt: ${p} %. Fortschritt gibt es in jedem ${DIS[d]}-Training.`,
   can:`Bereit zum Lernen${p?`, schon ${p} % geschafft`:''}. Dauert etwa 4 bis 5 Trainings in ${DIS[d]}.`,
+  q:'Steht in der Warteliste und wird gelernt, sobald die Elemente davor sitzen.',
   lock:par>=0&&!knows(a,d,par)?`Zuerst muss «${ELEM[d][par][0]}» sitzen.`:`${DIS[d]} muss auf mindestens ${r-15} steigen (jetzt ${Math.round(a.sk[d])}).`,
   x:'Ausgeschlossen, weil sich diese Turnerin oder dieser Turner für einen anderen Ast entschieden hat.'}[s];
  return `<h3>${n} <span class="meta">${TST[s]}</span></h3>
  <p>D-Wert ${dv.toFixed(1)}. Sicher geturnt ab ${DIS[d]} ${r}, jetzt ${Math.round(a.sk[d])}.${par>=0?` Vorgänger: «${ELEM[d][par][0]}».`:''}</p><p>${why}</p>
- ${s==='can'&&other.length?`<p class="warnc">Entscheidung: Mit «${n}» wählst du den Ast ${ast}. ${other.map(k=>'«'+ELEM[d][k][0]+'»').join(' und ')} und alles darunter bleiben dann für immer zu.</p>`:''}
- ${s==='can'?`<div class="btns"><button class="pri" data-act="learn" data-a="${a.id}" data-d="${d}" data-i="${i}">Als Lernziel wählen</button></div>`:''}`;
+ ${(()=>{const goal=a.lern&&a.lern.d===d&&a.lern.i===i;if(!goalOk(a,d,i)||goal)return goal?'<p><b>Das ist das aktuelle Lernziel.</b></p>':'';
+  const P=lpath(a,d,i),L=lostBy(a,d,i),nm=k=>'«'+ELEM[d][k][0]+'»';
+  return `${P.length>1?`<p>Warteliste: zuerst ${P.slice(0,-1).map(nm).join(', dann ')}, danach ${nm(i)}. Alles wird der Reihe nach automatisch gelernt.</p>`:''}
+  ${L.length?`<p class="warnc">Entscheidung: Auf diesem Weg gibst du ${L.map(nm).join(' und ')} und alles darunter für immer auf.</p>`:''}
+  <div class="btns"><button class="pri" data-act="learn" data-a="${a.id}" data-d="${d}" data-i="${i}">${P.length>1?'Als Ziel wählen (mit Warteliste)':'Als Lernziel wählen'}</button></div>`})()}`;
 }
 function treeModal(a){
  if(tUI.aid!==a.id){tUI={aid:a.id,d:a.lern?a.lern.d:'gerade',sel:a.lern?a.lern.i:null}}
  const d=tUI.d;
- const g=a.lern?`Lernziel: <b>${ELEM[a.lern.d][a.lern.i][0]}</b> (${DIS[a.lern.d]}, ${lprog(a,a.lern.d,a.lern.i)} %)`:'Noch kein Lernziel. Ohne Wahl nimmt der Trainer das einfachste freie Element.';
+ const g=a.lern?`${lgoalTxt(a)}, ${DIS[a.lern.d]}.`:'Noch kein Lernziel. Ohne Wahl nimmt der Trainer das einfachste freie Element.';
  modal(`<div class="thead"><h2>Lernbaum</h2><label class="meta">Person <select data-ch="tath">${S.athletes.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label></div>
  <p>${g}</p>
  <div class="seg" role="tablist">${Object.keys(DIS).map(k=>`<button role="tab" data-act="tdis" data-d="${k}" aria-selected="${k===d}">${DIS[k]} <small>Stufe ${Math.round(a.sk[k])}</small></button>`).join('')}</div>
- <div class="tlegend meta">${['ok','cur','can','lock','x'].map(s=>`<span><i class="tn ${s}"></i>${TST[s]}</span>`).join('')}</div>
+ <div class="tlegend meta">${['ok','cur','q','can','lock','x'].map(s=>`<span><i class="tn ${s}"></i>${TST[s]}</span>`).join('')}</div>
  <div class="otree"><ul>${tNode(a,d,0)}</ul></div>
  <div class="tdet panel">${tDetail(a,d)}</div>
  <div class="btns"><button data-act="close">Schliessen</button></div>`);
@@ -908,7 +932,7 @@ function athCard(a){
  <p class="fit">${tip('size','Passform')}: <b class="${f.st?'bad':'ok'}">${f.txt}</b> <span class="meta">(ideal ${ideal(a)} cm)</span></p>
  <div class="stats">${stat('gerade','Gerade',a.sk.gerade)}${stat('spirale','Spirale',a.sk.spirale)}${stat('sprung','Sprung',a.sk.sprung)}${stat('ten','Körperspannung',a.ten)}${stat('nerv','Nervenstärke',a.nerv)}${stat('aus','Ausdauer',a.aus)}${stat('fit','Frische',a.fit)}${stat('mor','Moral',a.mor)}</div>
  <div class="tree">${Object.keys(DIS).map(d=>`<div><b>${DIS[d]}</b>${ELEM[d].map((e,i)=>i).filter(i=>knows(a,d,i)||elState(a,d,i)==='cur').map(i=>chip(a,d,i)).join('')}</div>`).join('')}</div>
- <p class="meta">${a.lern?`Lernt: ${ELEM[a.lern.d][a.lern.i][0]} (${lprog(a,a.lern.d,a.lern.i)} %)`:'Kein Lernziel'}</p>
+ <p class="meta">${a.lern?lgoalTxt(a):'Kein Lernziel'}</p>
  <button class="sm" data-act="tree" data-a="${a.id}">Lernbaum</button>
  <button class="sm" data-act="kick" data-a="${a.id}">Austritt</button></article>`;
 }
@@ -1047,7 +1071,7 @@ document.addEventListener('click',ev=>{
  case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);
   R.post(false);$('#modal').hidden=true;endWeek();setTimeout(catchUp,0);return}
  case 'tree':treeModal(ath(+d.a));return;
- case 'learn':{const a=ath(+d.a),dd=d.d,i=+d.i;if(a&&canLearn(a,dd,i))a.lern={d:dd,i};save();render();treeModal(a);return}
+ case 'learn':{const a=ath(+d.a),dd=d.d,i=+d.i;if(a&&goalOk(a,dd,i)){a.lern={d:dd,i};a.ask=''}save();render();treeModal(a);return}
  case 'tdis':tUI.d=d.d;tUI.sel=null;treeModal(ath(tUI.aid));return;
  case 'tsel':tUI.sel=+d.i;treeModal(ath(tUI.aid));const f=document.querySelector('#mbox .tdet');if(f)f.scrollIntoView({block:'nearest'});return;
  case 'kick':modal(`<h2>Austritt</h2><p>Soll ${esc(ath(+d.a).n)} den Verein verlassen? Das lässt sich nicht rückgängig machen.</p><div class="btns"><button class="pri" data-act="kick-go" data-a="${d.a}">Ja, austreten</button><button data-act="close">Abbrechen</button></div>`);return;
