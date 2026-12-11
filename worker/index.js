@@ -7,17 +7,17 @@ const IDLE_MS = 14 * 24 * 3600 * 1000; // nach 14 Tagen Inaktivität werden Spon
 // Generation der Spielwelt. Weicht die gespeicherte Generation davon ab, löscht der Server beim
 // ersten Aufruf einmalig alle Daten, und jeder Browser setzt seinen Spielstand beim Verbinden zurück.
 // Für einen weiteren Neustart der Liga einfach diesen Wert ändern und neu deployen.
-const GEN = '2026-12-12';
+const GEN = '2026-12-12b';
 const FEED_MAX = 40;
-// Gemeinsame Wettkämpfe: Wer eine Wettkampfwoche erreicht, meldet sich bereit. Der Wettkampf startet
-// für alle gleichzeitig, sobald alle Vereine online bereit sind, spätestens COMP_WAIT_MS nach dem ersten.
-// Die Wochen dazwischen spielt jeder Verein in seinem eigenen Tempo.
-const COMP_WAIT_MS = 3 * 60 * 1000;
+// Gemeinsame Uhr: Eine Spielwoche dauert für alle Vereine WEEK_MS. Ist niemand online, steht die Uhr still.
+// Wettkämpfe finden dadurch bei allen gleichzeitig statt, nämlich am Ende ihrer Woche.
+const SEASON = 24;
+const WEEK_MS = 60 * 1000;
 const ONLINE_MS = 90 * 1000;
 const SEEN_EVERY = 30 * 1000;
 const MIN_FREE_COACHES = 8;
-const VN = ['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne'];
-const NN = ['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler','Suter','Widmer','Arnold'];
+const VN = ['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne','Elias','Lena','Matteo','Emma','Leon','Lara','Julian','Chiara','Nils','Zoe','Andrin','Melina','Dario','Amélie','Samuel','Lia','Florian','Seraina','Yannick','Noemi','Raphael','Elena','Silvan','Flurina','Cédric','Valentina','Joel','Tamara','Fabio','Ladina','Robin','Mara','Pascal','Nadja','Luana','Ramon','Jasmin','Kilian','Svenja','Moritz','Vanessa','Dominik','Ilaria','Severin','Maja','Jan','Carla','Benjamin','Ursina','Lars','Nina','Adrian'];
+const NN = ['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler','Suter','Widmer','Arnold','Müller','Schmid','Fischer','Weber','Schneider','Meyer','Bachmann','Gasser','Zimmermann','Bucher','Bieri','Marti','Hess','Kaufmann','Studer','Lehmann','Schär','Egli','Hug','Vogel','Schwarz','Wenger','Aebischer','Rüegg','Imhof','Bösch','Locher','Furrer','Stalder','Gisler','Odermatt','Christen','Berger','Wüthrich','Kunz','Sutter','Zbinden','Leuenberger','Rohner','Hählen','Ritter','Tanner','Kessler','Cavelti','Caduff','Rossi','Bianchi','Favre','Rochat'];
 const FOC = ['all','gerade','spirale','sprung'];
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -50,6 +50,7 @@ export class Hub extends DurableObject {
     while (st.coaches.filter(c => !c.owner).length < MIN_FREE_COACHES) st.coaches.push(newCoach(st));
     st.feed = st.feed || [];
     st.comps = st.comps || {};
+    st.clock = st.clock || { season: 1, week: 1, at: Date.now(), last: Date.now() };
     return st;
   }
   online(st, now) {
@@ -64,39 +65,22 @@ export class Hub extends DurableObject {
     }
     return st.comps[key];
   }
-  // Auf wen wird gewartet? Vereine online, die diesen Wettkampf noch vor sich haben und nicht bereit sind
-  waitFor(st, k, now) {
-    return this.online(st, now).filter(pid => {
-      if (k.ready[pid] || k.done.includes(pid)) return false;
-      const s = st.players[pid].st;
-      if (s && (s.season > k.season || (s.season === k.season && s.week > k.week))) return false;
-      return true;
-    });
+  // Die Uhr weiterstellen. War länger niemand online, wird die Pause nicht mitgezählt.
+  tick(st, now) {
+    const k = st.clock;
+    let dirty = false;
+    if (now - k.last > ONLINE_MS) { k.at += now - k.last; dirty = true; }
+    while (now - k.at >= WEEK_MS) {
+      k.at += WEEK_MS; k.week++;
+      if (k.week > SEASON) { k.week = 1; k.season++; }
+      dirty = true;
+    }
+    if (dirty || now - k.last > 20000) { k.last = now; dirty = true; }
+    return dirty;
   }
-  // Wer offline gegangen ist, zählt vor dem Start nicht mehr als bereit
-  prune(st, k, now) {
-    if (k.started) return;
-    const on = new Set(this.online(st, now));
-    for (const p of Object.keys(k.ready)) if (!on.has(p)) delete k.ready[p];
-    if (!Object.keys(k.ready).length) k.first = 0;
-  }
-  tryStart(st, k, now) {
-    if (k.started || !k.first) return false;
-    if (this.waitFor(st, k, now).length && now - k.first < COMP_WAIT_MS) return false;
-    k.started = now;
-    k.parts = Object.keys(k.ready).filter(pid => k.ready[pid] === 'go');
-    return true;
-  }
-  compView(st, k, pid, now) {
-    const who = p => {
-      const v = st.players[p];
-      return { club: v.club, season: v.st?.season || 0, week: v.st?.week || 0, ready: !!k.ready[p] };
-    };
-    return {
-      started: !!k.started, others: k.started ? k.parts.filter(p => p !== pid).length : 0, first: k.first, limit: COMP_WAIT_MS, now, mine: k.ready[pid] || null,
-      ready: Object.keys(k.ready).filter(p => st.players[p] && p !== pid).map(who),
-      waiting: this.waitFor(st, k, now).filter(p => p !== pid).map(who)
-    };
+  clock(st, now) {
+    const k = st.clock;
+    return { clock: { season: k.season, week: k.week, at: k.at, len: WEEK_MS }, now, online: this.online(st, now).length };
   }
   // Aktivitäten der Vereine, für alle sichtbar (neueste zuerst)
   log(st, pid, t) {
@@ -144,6 +128,7 @@ export class Hub extends DurableObject {
     const me = st.players[pid] || (st.players[pid] = { club: 'Verein', seen: 0 });
     let dirty = isNew || req.method === 'POST';
     if (now - me.seen > SEEN_EVERY) { me.seen = now; dirty = true; }
+    if (this.tick(st, now)) dirty = true;
     let out;
 
     switch (req.method + ' ' + path) {
@@ -161,97 +146,16 @@ export class Hub extends DurableObject {
         const hold = body.hold || {};
         (hold.sponsors || []).slice(0, 5).forEach(n => { n = str(n, 60); if (n && !st.sponsors[n]) st.sponsors[n] = pid; });
         (hold.coaches || []).slice(0, 5).forEach(id => { const c = st.coaches.find(x => x.id === id); if (c && !c.owner) c.owner = pid; });
-        out = json({ ok: true, ...this.market(st, pid) });
+        out = json({ ok: true, ...this.market(st, pid), ...this.clock(st, now) });
         break;
       }
       case 'GET market':
         me.seen = now; dirty = true;
-        out = json({ ok: true, ...this.market(st, pid) });
+        out = json({ ok: true, ...this.market(st, pid), ...this.clock(st, now) });
         break;
-      case 'POST compready': {
-        // Bereit (go), ohne eigene Meldung durchgelassen (skip) oder nicht mehr bereit
-        const id = str(body.id, 40), season = Math.floor(+body.season) || 0, week = Math.floor(+body.week) || 0;
-        if (!/^[a-z0-9-]{1,40}$/.test(id) || !season || !week) { out = json({ error: 'id' }, 400); break; }
-        me.seen = now;
-        if (body.status) this.status(me, body.status);
-        const k = this.comp(st, season, id, week);
-        this.prune(st, k, now);
-        if (!k.started) {
-          if (body.ready) { k.ready[pid] = body.skip ? 'skip' : 'go'; if (!k.first) k.first = now; }
-          else delete k.ready[pid];
-          if (!Object.keys(k.ready).length) k.first = 0;
-          this.tryStart(st, k, now);
-        }
-        out = json({ ok: true, ...this.compView(st, k, pid, now) });
+      case 'GET clock':
+        out = json({ ok: true, ...this.clock(st, now) });
         break;
-      }
-      case 'GET compsync': {
-        const id = str(url.searchParams.get('id'), 40), season = Math.floor(+url.searchParams.get('season')) || 0;
-        const k = st.comps[season + '-' + id];
-        if (!k) { out = json({ ok: true, started: false, first: 0, limit: COMP_WAIT_MS, now, mine: null, ready: [], waiting: [] }); break; }
-        const n0 = Object.keys(k.ready).length;
-        this.prune(st, k, now);
-        if (this.tryStart(st, k, now) || Object.keys(k.ready).length !== n0) dirty = true;
-        out = json({ ok: true, ...this.compView(st, k, pid, now) });
-        break;
-      }
-      case 'POST status':
-        this.status(me, body.status);
-        if (body.season_end) this.log(st, pid, `${me.club} hat Saison ${me.st?.season - 1 || 1} abgeschlossen`);
-        out = json({ ok: true });
-        break;
-      case 'GET clubs': {
-        const now = Date.now();
-        const clubs = Object.entries(st.players).filter(([, p]) => now - p.seen < IDLE_MS && p.club !== 'Verein')
-          .map(([p, v]) => ({ club: v.club, seen: v.seen, st: v.st || null, me: p === pid }))
-          .sort((a, b) => (b.st?.prestige || 0) - (a.st?.prestige || 0));
-        const feed = st.feed.map(({ pid: p, ...e }) => ({ ...e, me: p === pid }));
-        out = json({ ok: true, clubs, feed, now });
-        break;
-      }
-      case 'POST claim': {
-        const id = str(body.id, 60);
-        if (body.kind === 'sponsor') {
-          if (st.sponsors[id] && st.sponsors[id] !== pid) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
-          if (st.sponsors[id] !== pid) this.log(st, pid, `${me.club} hat den Sponsor ${id} unter Vertrag genommen`);
-          st.sponsors[id] = pid;
-          out = json({ ok: true });
-        } else if (body.kind === 'coach') {
-          const c = st.coaches.find(x => x.id === id);
-          if (!c || (c.owner && c.owner !== pid)) { out = json({ ok: false, error: 'vergeben' }, 409); break; }
-          if (c.owner !== pid) this.log(st, pid, `${me.club} hat ${c.n} (Trainer Stufe ${c.lv}) eingestellt`);
-          c.owner = pid;
-          const { owner, ...coach } = c;
-          out = json({ ok: true, coach });
-        } else out = json({ error: 'kind' }, 400);
-        break;
-      }
-      case 'POST release': {
-        const id = str(body.id, 60);
-        if (body.kind === 'sponsor' && st.sponsors[id] === pid) delete st.sponsors[id];
-        if (body.kind === 'coach') { const c = st.coaches.find(x => x.id === id && x.owner === pid); if (c) c.owner = null; }
-        out = json({ ok: true });
-        break;
-      }
-      case 'POST release-all':
-        this.releaseAll(st, pid);
-        out = json({ ok: true });
-        break;
-      case 'POST transfer': {
-        // Turner mit tiefer Moral wechselt zu einem zufälligen anderen aktiven Spieler
-        const a = body.a, size = JSON.stringify(a || '').length;
-        if (!a || typeof a !== 'object' || size > 3000) { out = json({ error: 'athlet' }, 400); break; }
-        const now = Date.now();
-        const others = Object.entries(st.players).filter(([p, v]) => p !== pid && now - v.seen < 7 * 24 * 3600 * 1000).map(([p]) => p);
-        const an = str(a.n, 40) || 'Ein Mitglied';
-        if (!others.length) { this.log(st, pid, `${an} hat ${me.club} verlassen`); out = json({ ok: true, to: null }); break; }
-        const to = pick(others);
-        this.log(st, pid, `${an} möchte von ${me.club} zu ${st.players[to].club} wechseln`);
-        st.inbox = st.inbox || {};
-        st.inbox[to] = [...(st.inbox[to] || []), { a, from: me.club }].slice(-10);
-        out = json({ ok: true, to: st.players[to].club });
-        break;
-      }
       case 'POST results': {
         // Ergebnis eines Wettkampfs ablegen. Pro Verein und Wettkampf zählt nur das letzte Ergebnis.
         const id = str(body.id, 40);
@@ -277,14 +181,15 @@ export class Hub extends DurableObject {
         if (season) list = list.filter(e => e.s === season);
         // Teilnehmer des gemeinsamen Starts, deren Resultat noch fehlt
         const k = st.comps[season + '-' + id];
-        const waiting = k && k.started ? k.parts.filter(p => p !== pid && !k.done.includes(p)).length : 0;
+        // Vereine online in derselben Woche, deren Resultat (oder Abmeldung) noch fehlt
+        const waiting = k ? this.online(st, now).filter(p => p !== pid && !k.done.includes(p) && st.players[p].st?.season === season && st.players[p].st?.week === k.week).length : 0;
         out = json({ ok: true, waiting, entries: list.map(({ pid: p, ...e }) => ({ ...e, me: p === pid })).sort((a, b) => b.t - a.t) });
         break;
       }
       default:
         out = json({ error: 'not found' }, 404);
     }
-    if (dirty || !['GET compsync', 'GET results', 'GET clubs'].includes(req.method + ' ' + path)) await this.ctx.storage.put('state', st);
+    if (dirty || !['GET clock', 'GET results', 'GET clubs'].includes(req.method + ' ' + path)) await this.ctx.storage.put('state', st);
     return out;
   }
 }

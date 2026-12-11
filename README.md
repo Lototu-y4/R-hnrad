@@ -23,14 +23,20 @@ können bis zu etwa 10 Freunde gemeinsam spielen.
   Verein meldet diese Zahlen am Ende jeder Woche. Daneben steht ein Liveticker: neue Vereine,
   verpflichtete Sponsoren und Trainer, Wettkampfresultate, Vereinswechsel und abgeschlossene Saisons.
   Die neuesten Meldungen der anderen stehen auch in der Übersicht unter «Aus der Liga».
-- **Gemeinsame Wettkämpfe:** Die Wochen zwischen den Wettkämpfen plant jeder Verein in seinem eigenen
-  Tempo. Wer eine Wettkampfwoche erreicht und «Wettkampf turnen» klickt, meldet sich bereit und sieht,
-  auf welche Vereine noch gewartet wird. Der Wettkampf startet für alle gleichzeitig, sobald alle Vereine,
-  die online sind und den Wettkampf noch vor sich haben, bereit sind, spätestens 3 Minuten nach dem
-  ersten (`COMP_WAIT_MS` in `worker/index.js`). Alle turnen gegen dasselbe Feld computergesteuerter
-  Gegner und sehen am Schluss dieselbe Rangliste. Wer niemanden gemeldet hat, wird nicht abgewartet.
-  Wer erst nach dem Start kommt, turnt allein gegen das Feld und die bereits feststehenden Resultate.
-  Als online gilt, wer in den letzten 90 Sekunden mit dem Server Kontakt hatte.
+- **Gemeinsame Uhr:** Eine Spielwoche dauert für alle Vereine eine Minute (`WEEK_MS` in
+  `worker/index.js`). Oben rechts läuft der Counter bis zur nächsten Woche; einen Knopf zum Weiterschalten
+  gibt es nicht mehr. Ist niemand online, steht die Uhr still. Wer neu dazukommt, steigt direkt in die
+  laufende Woche ein. Wer zurückliegt (Tab zu, Verbindung weg), holt die verpassten Wochen im
+  Schnelldurchlauf mit dem bestehenden Trainingsplan und den gemeldeten Starts auf.
+- **Gemeinsame Wettkämpfe:** Weil alle in derselben Woche sind, turnen alle einen Wettkampf gleichzeitig,
+  nämlich am Ende der Wettkampfwoche. Alle turnen gegen dasselbe Feld computergesteuerter Gegner und sehen
+  am Schluss dieselbe Rangliste mit allen Spieler-Vereinen.
+- **Lernbaum:** Jedes Element hat einen Vorgänger. Ein Element ist erst lernbar, wenn der Vorgänger sitzt
+  und die Disziplinstufe fast erreicht ist; gelernt wird über mehrere Trainings in dieser Disziplin.
+  Im Kader öffnet «Lernbaum» die Bäume für Gerade, Spirale und Sprung, dort wählt man das Lernziel.
+  An Verzweigungen (z. B. Kraft oder Flug) schliesst das erste gelernte Element die anderen Äste aus.
+  In die Kür kommen nur gelernte Elemente. Ohne gewähltes Ziel nimmt der Trainer das einfachste freie
+  Element, Entscheidungen überlässt er dem Verein.
 - Wer 14 Tage nicht spielt, gibt seine Sponsoren und Trainer automatisch wieder frei.
 - **Neustart der Liga:** In `worker/index.js` steht `const GEN = '…'`. Weicht dieser Wert von der
   gespeicherten Generation ab, löscht der Server beim ersten Aufruf nach dem Deploy einmalig alle Daten

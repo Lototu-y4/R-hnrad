@@ -63,9 +63,8 @@ label { font-size: var(--text-md); }
 .hs .pb { display: block; width: 112px; height: 4px; margin-top: var(--space-2xs); background: color-mix(in oklab, var(--color-accent-ink) 30%, transparent); }
 .hs .pb i { display: block; height: 100%; background: var(--color-accent-ink); }
 .neg { color: var(--color-bad-field); }
-.top button.pri { margin-left: auto; min-height: 48px; padding: 0 var(--space-lg); background: var(--color-accent-ink); color: var(--color-ink); font-size: var(--text-xl); }
-.top button.pri:hover { background: var(--color-paper-3); color: var(--color-ink); }
-.top button.pri:active { background: var(--color-ink); color: var(--color-accent-ink); }
+.top .tick { margin-left: auto; min-width: 8.5rem; padding: var(--space-2xs) var(--space-md); background: var(--color-accent-ink); color: var(--color-ink); }
+.top .tick.soon b { color: var(--color-bad); }
 
 .tabs { display: flex; gap: var(--space-lg); overflow-x: auto; padding: 0 max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter))); border-bottom: var(--rule-bar) solid var(--color-ink); background: var(--color-paper); }
 .tabs button { min-height: 48px; padding: 0; box-shadow: none; background: none; color: var(--color-muted); font: 600 var(--text-lg)/1 var(--font-body); text-transform: none; }
@@ -111,8 +110,16 @@ p.meta { max-width: 75ch; }
 .tree b { display: inline-block; width: 4.8em; }
 .chip { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: var(--space-3xs); padding: var(--space-3xs) var(--space-xs); border: var(--rule-hair) solid var(--color-muted); background: var(--color-paper); font-size: var(--text-sm); }
 .chip.ok { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
-.chip.wip { border-color: var(--color-accent); background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 28%, var(--color-paper)) var(--p), var(--color-paper) var(--p)); }
 .chip.lock { opacity: 0.55; }
+.chip.cur { border-color: var(--color-accent); background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 28%, var(--color-paper)) var(--p), var(--color-paper) var(--p)); font-weight: 700; }
+.chip.can { cursor: pointer; font: inherit; font-size: var(--text-sm); text-transform: none; letter-spacing: normal; min-height: 0; border-color: var(--color-accent); border-style: dashed; color: var(--color-ink); background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 18%, var(--color-paper)) var(--p, 0%), var(--color-paper) var(--p, 0%)); min-height: 0; }
+.chip.x { opacity: 0.4; text-decoration: line-through; }
+.chip small { font-size: var(--text-xs); }
+.ltree { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-md); }
+.ltree ul { list-style: none; margin: 0; padding: 0 0 0 var(--space-sm); border-left: var(--rule-hair) solid var(--color-muted); }
+.ltree > section > ul { border-left: 0; padding-left: 0; }
+.ltree li { margin: var(--space-3xs) 0; }
+.ltree .dec { margin: var(--space-3xs) 0 0 var(--space-sm); white-space: normal; overflow-wrap: anywhere; }
 .wcard svg { flex: none; width: 72px; height: 72px; }
 .wcard .st { margin-top: var(--space-sm); }
 
@@ -247,7 +254,7 @@ tr.gh td { background: var(--color-paper-3); }
   .top { gap: var(--space-xs) var(--space-lg); }
   .brand { width: 100%; }
   .hs b { font-size: var(--text-xl); }
-  .top button.pri { width: 100%; }
+  .top .tick { width: 100%; margin-left: 0; }
   h2 { font-size: var(--text-2xl); }
   .st { grid-template-columns: 7.5em minmax(0, 1fr) 2em; }
   .kpi b { font-size: 2.25rem; }
@@ -265,7 +272,7 @@ tr.gh td { background: var(--color-paper-3); }
   <div class="hs"><span>Kontostand</span><b id="hMoney"></b></div>
   <div class="hs"><span class="t" data-tip="" id="hPresL" tabindex="0">Prestige</span><b id="hPres"></b><span class="pb"><i id="hPresBar"></i></span></div>
   <div class="hs"><span>Mehrspieler</span><b id="hNet">offline</b></div>
-  <button class="pri" id="next">Nächste Woche</button>
+  <div class="hs tick" aria-live="off"><span id="hTickL">Nächste Woche in</span><b id="hTick">–</b></div>
 </header>
 <nav class="tabs" id="tabs" role="tablist">
   <button role="tab" data-tab="uebersicht">Übersicht</button>
@@ -286,10 +293,21 @@ const KEY='rhoenrad-vm-v1'+(SUF?'-'+SUF:''),SEASON=24,MAXK=12,MAXSLOT=5;
 const DIS={gerade:'Gerade',spirale:'Spirale',sprung:'Sprung'};
 const TRN={'':'—',gerade:'Gerade',spirale:'Spirale',sprung:'Sprung',kond:'Kondition',massage:'Massage'};
 const MASSAGE_FEE=25;
+// Lernbaum: [Name, D-Wert, nötige Disziplinstufe, Vorgänger, Ast]. Elemente mit einem Ast sind eine Entscheidung:
+// Wer ein Element eines Astes lernt, schliesst die anderen Äste unter demselben Vorgänger für immer aus.
 const ELEM={
- gerade:[['Rollen',.4,0],['Brücke',.8,15],['Handstand im Rad',1.2,30],['Überschlag vorwärts',1.7,45],['Freier Überschlag',2.3,62],['Freiflug-Kombination',3.0,80]],
- spirale:[['Kleine Spirale',.5,0],['Grosse Spirale',1.0,20],['Spirale einhändig',1.6,40],['Spirale ohne Hände',2.2,60],['Spirale mit Drehung',2.9,80]],
- sprung:[['Hocke',1.0,0],['Grätsche',1.6,20],['Bücke',2.2,40],['Salto rückwärts',3.0,60],['Salto mit Schraube',3.8,80]]};
+ gerade:[['Rollen',.4,0,-1],['Brücke',.8,15,0],['Hocke im Rad',.9,20,0],['Handstand im Rad',1.2,30,1],['Schwungrolle',1.1,28,2],
+  ['Kerze',1.4,38,3,'Kraft'],['Stützwaage',1.9,52,5],['Einhand-Handstand',2.6,70,6],
+  ['Überschlag vorwärts',1.7,45,3,'Flug'],['Freier Überschlag',2.3,62,8],['Freiflug-Kombination',3.0,80,9],
+  ['Grätschumschwung',1.5,40,4],['Bogengang rückwärts',2.0,55,11]],
+ spirale:[['Kleine Spirale',.5,0,-1],['Grosse Spirale',1.0,20,0],['Spirale im Ausfallschritt',.9,18,0],['Spirale einhändig',1.6,40,1],
+  ['Spirale ohne Hände',2.2,60,3,'Freihand'],['Freihand-Spirale im Stand',2.8,76,4],
+  ['Spirale mit Drehung',2.0,55,3,'Drehung'],['Spirale mit Doppeldrehung',2.9,80,6],
+  ['Tiefe Spirale',1.4,35,2],['Spirale mit Wechselgriff',1.9,50,8]],
+ sprung:[['Hocke',1.0,0,-1],['Grätsche',1.6,20,0],['Bücke',2.2,40,1],
+  ['Salto rückwärts',3.0,60,2,'Salto'],['Doppelsalto',4.2,85,3],
+  ['Sprung mit Schraube',2.6,50,2,'Schraube'],['Salto mit Schraube',3.8,78,5],
+  ['Hocke mit Drehung',1.5,25,0],['Grätsche mit Drehung',2.0,38,7]]};
 const KMAX={gerade:5,spirale:5,sprung:2};
 const SLOTN=['Mo 18–20','Mi 18–20','Fr 17–19','Sa 9–11','Do 19–21'];
 // Saisonkalender: verschiedene Wettkämpfe über die Saison verteilt, alle offen (keine Qualifikation).
@@ -338,12 +356,12 @@ cap:'Kapazität pro Slot: Anzahl brauchbarer Räder, höchstens aber 2 plus 2 pr
 safe:'Sicher durchturnen: Rund 40 % weniger Sturzrisiko als normal und +0.4 auf die E-Note.',
 risk:'Volles Risiko: Elemente in schwierigster Variante (+10 % D-Note), aber deutlich mehr Sturzgefahr und −0.2 E-Note.',
 tal:'Talent: Wie schnell jemand im Training Fortschritte macht.'};
-const VN=['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika'];
-const NN=['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler'];
-const CLUBS=['TV Aarbrugg','RRV Seeland','TSV Bergtal','Rhönrad Riva','TV Hinterau','RSC Lindenfeld','TV Oberwil-Matt','RRC Talwies','STV Rossegg'];
+const VN=['Lea','Mia','Noah','Luca','Elin','Jana','Nico','Sven','Aline','Fabienne','Timo','Ronja','Laura','Jonas','Selina','Mattia','Livia','Gian','Nora','Simon','Alina','Jael','Levin','Annika','Marco','Sara','Reto','Corinne','Elias','Lena','Matteo','Emma','Leon','Lara','Julian','Chiara','Nils','Zoe','Andrin','Melina','Dario','Amélie','Samuel','Lia','Florian','Seraina','Yannick','Noemi','Raphael','Elena','Silvan','Flurina','Cédric','Valentina','Joel','Tamara','Fabio','Ladina','Robin','Mara','Pascal','Nadja','Luana','Ramon','Jasmin','Kilian','Svenja','Moritz','Vanessa','Dominik','Ilaria','Severin','Maja','Jan','Carla','Benjamin','Ursina','Lars','Nina','Adrian'];
+const NN=['Meier','Brunner','Keller','Huber','Frei','Steiner','Graf','Baumann','Zürcher','Lüthi','Wyss','Moser','Gerber','Ammann','Kälin','Hofer','Roth','Bühler','Suter','Widmer','Arnold','Müller','Schmid','Fischer','Weber','Schneider','Meyer','Bachmann','Gasser','Zimmermann','Bucher','Bieri','Marti','Hess','Kaufmann','Studer','Lehmann','Schär','Egli','Hug','Vogel','Schwarz','Wenger','Aebischer','Rüegg','Imhof','Bösch','Locher','Furrer','Stalder','Gisler','Odermatt','Christen','Berger','Wüthrich','Kunz','Sutter','Zbinden','Leuenberger','Rohner','Hählen','Ritter','Tanner','Kessler','Cavelti','Caduff','Rossi','Bianchi','Favre','Rochat'];
+const CLUBS=['TV Aarbrugg','RRV Seeland','TSV Bergtal','Rhönrad Riva','TV Hinterau','RSC Lindenfeld','TV Oberwil-Matt','RRC Talwies','STV Rossegg','TV Seewinkel','RRV Hochmatt','STV Grünau','Rhönrad Talgrund','TV Birkenfeld','RRC Sonnhalde','TSV Rebberg','TV Mühlethal','RRV Auenstein','STV Wolfsried','Rhönrad Bergsicht','TV Steinachtal','RSC Ufenau','TV Eschenbühl'];
 const NAT=['GER','SUI','NED','AUT','BEL','DEN','JPN','USA','ITA','FRA'];
 // Jeder Sponsor existiert im Mehrspieler nur einmal: wer ihn unter Vertrag hat, blockiert ihn für alle anderen.
-const SPN=[['Bäckerei Sonnenberg',0],['Garage Lindenhof',0],['Velo Frei',0],['Metzgerei Rüegg',0],['Coiffeur Schnittpunkt',0],['Blumen Margrit',0],['Pizzeria Bellavista',3],['Käserei Hubel',5],['Malerei Farbtupf',5],['Schreinerei Holzwurm',8],['Sanitär Wyss AG',10],['Drogerie Kamille',10],['Optik Weitblick',12],['Sportshop Kurve',15],['Elektro Funke',18],['Gasthof Sternen',20],['Physio Bewegt',22],['Treuhand Zahlenwerk',25],['Regionalbank Talacker',30],['Autohaus Seeblick',35],['Versicherung Obhut',40],['Bergbahnen Hochmatt',45],['Brauerei Hopfenberg',50],['Energie Seeland',60],['Mineralwasser Alpquell',70],['Uhrenmanufaktur Aarwald',80]];
+const SPN=[['Bäckerei Sonnenberg',0],['Garage Lindenhof',0],['Velo Frei',0],['Metzgerei Rüegg',0],['Coiffeur Schnittpunkt',0],['Blumen Margrit',0],['Kiosk Eckstein',0],['Papeterie Bleistift',0],['Gärtnerei Grünfink',0],['Hofladen Sonnmatt',0],['Café Zuckerguss',2],['Pizzeria Bellavista',3],['Schuhmacher Sohle',3],['Käserei Hubel',5],['Malerei Farbtupf',5],['Fahrschule Kupplung',6],['Getränke Durst AG',7],['Schreinerei Holzwurm',8],['Velowerkstatt Speiche',8],['Sanitär Wyss AG',10],['Drogerie Kamille',10],['Reisebüro Fernweh',11],['Optik Weitblick',12],['Dachdecker Ziegelrot',13],['Sportshop Kurve',15],['Fitnesscenter Puls',16],['Elektro Funke',18],['Zahnarztpraxis Lächeln',19],['Gasthof Sternen',20],['Physio Bewegt',22],['Architekturbüro Grundriss',24],['Treuhand Zahlenwerk',25],['Druckerei Lettern',27],['Regionalbank Talacker',30],['Hotel Seerose',32],['Autohaus Seeblick',35],['Informatik Bitwerk',38],['Versicherung Obhut',40],['Baugeschäft Fundament',42],['Bergbahnen Hochmatt',45],['Schokoladenfabrik Kakaobohne',48],['Brauerei Hopfenberg',50],['Möbelhaus Wohnwelt',55],['Energie Seeland',60],['Telekom Funkturm',65],['Mineralwasser Alpquell',70],['Pharma Heilkraut AG',75],['Uhrenmanufaktur Aarwald',80],['Fluggesellschaft Alpenflug',90]];
 const CO_PRES=[0,0,25,55]; // nötiges Prestige für Trainer der Stufe 1/2/3 auf dem gemeinsamen Markt
 
 const $=q=>document.querySelector(q);
@@ -406,16 +424,19 @@ async function netInit(){
  let wiped=false;
  if(g.gen&&S.gen!==g.gen){wiped=!!(S.gen||S.week>1||S.season>1);try{localStorage.removeItem(KEY)}catch(e){}newGame();S.gen=g.gen}
  else setMarket(g);
+ clockSet(g);
  const r=await api('hello',{club:S.club,status:netStatus(),hold:{sponsors:S.sponsors.filter(p=>!p.own).map(p=>p.n),coaches:S.coaches.filter(c=>typeof c.id==='string').map(c=>c.id)}});
  if(!r.ok){NET.on=false;netBadge();offlineModal();return}
- NET.on=true;$('#modal').hidden=true;setMarket(r);save();render();
+ NET.on=true;$('#modal').hidden=true;setMarket(r);clockSet(r);
+ if(S.fresh&&behind()>0){S.season=clk.season;S.week=clk.week;S.fresh=false}
+ save();render();
  if(S.over){gameOver();return}
  refreshLeague();
  if(S.club==='RRV Schulhaus Matte')modal(`<h2>${wiped?'Neustart der Liga':'Willkommen im Mehrspieler'}</h2>${wiped?'<p>Der Server wurde neu gestartet. Dabei wurden alle Spielstände einmalig gelöscht, alle Vereine beginnen von vorn.</p>':''}<p>Deine Turnerinnen und Turner treten an Wettkämpfen gegen die anderen Vereine an. Wie soll dein Verein heissen, damit man ihn in den Ranglisten erkennt?</p><p><label>Vereinsname <input type="text" id="clubn" maxlength="40" placeholder="z. B. TV Sonnenhalde"></label></p><div class="btns"><button class="blue" data-act="rename-m">Speichern</button><button data-act="close">Später</button></div>`);
  else nextEvent();
 }
 async function refreshMarket(){if(!NET.on)return;setMarket(await api('market'));if(tab==='verein'&&$('#modal').hidden)render();netBadge()}
-function netBadge(){const b=$('#hNet');if(b)b.textContent=NET.on?`${NET.clubs} Verein${NET.clubs===1?'':'e'} online`:'offline'}
+function netBadge(){const b=$('#hNet');const n=NET.online??NET.clubs;if(b)b.textContent=NET.on?`${n} Verein${n===1?'':'e'} online`:'offline'}
 const netRelease=(kind,id)=>{if(NET.on)api('release',{kind,id})};
 function msg(t,x){modal(`<h2>${t}</h2><p>${x}</p><div class="btns"><button class="blue" data-act="close">OK</button></div>`)}
 
@@ -423,7 +444,7 @@ function mkAth(age,lvl){
  const kid=age<17,h=kid?Math.round(128+(age-9)*6.5+rnd(-4,4)):rint(156,186),b=6+lvl*28;
  const sk={gerade:b+rnd(0,16),spirale:b+rnd(0,14),sprung:b+rnd(-4,10)};
  for(const k in sk)sk[k]=Math.round(clamp(sk[k]));
- return {id:S.nid++,n:nm(),age,h,gr:kid?+rnd(4,7).toFixed(1):0,tal:+(.85+lvl*.35+rnd(0,.1)).toFixed(2),sk,ten:Math.round(18+lvl*30+rnd(0,15)),nerv:Math.round(25+lvl*15+rnd(0,30)),aus:Math.round(30+rnd(0,20)),fit:85,mor:70,wid:null,inj:0,starts:0,best:0,seasons:0};
+ return autoKn({id:S.nid++,n:nm(),age,h,gr:kid?+rnd(4,7).toFixed(1):0,tal:+(.85+lvl*.35+rnd(0,.1)).toFixed(2),sk,ten:Math.round(18+lvl*30+rnd(0,15)),nerv:Math.round(25+lvl*15+rnd(0,30)),aus:Math.round(30+rnd(0,20)),fit:85,mor:70,wid:null,inj:0,starts:0,best:0,seasons:0});
 }
 const ath=id=>S.athletes.find(a=>a.id===id);
 const wheelOf=a=>S.wheels.find(w=>w.id===a.wid&&w.cond>0);
@@ -438,11 +459,40 @@ function autoWheel(a){
 }
 const capacity=()=>Math.min(S.wheels.filter(w=>w.cond>0).length,2+2*S.coaches.length);
 const coachB=d=>1+S.coaches.reduce((t,c)=>t+(c.foc===d?c.lv*.2:c.foc==='all'?c.lv*.12:0),0);
-function elState(a,d,i){const r=ELEM[d][i][2],s=a.sk[d];return s>=r?'ok':s>=r-15?'wip':'lock'}
+// Lernbaum-Zustand: ok gelernt, cur wird gerade gelernt, can lernbar, x durch eine Entscheidung ausgeschlossen, lock noch zu früh
+const knows=(a,d,i)=>!!(a.kn&&a.kn[d]&&a.kn[d].includes(i));
+function shut(a,d,i){
+ for(let j=i;j>=0;j=ELEM[d][j][3]){const e=ELEM[d][j];if(e[4]&&ELEM[d].some((x,k)=>x[3]===e[3]&&x[4]&&x[4]!==e[4]&&knows(a,d,k)))return true}
+ return false;
+}
+function canLearn(a,d,i){const e=ELEM[d][i];return !knows(a,d,i)&&(e[3]<0||knows(a,d,e[3]))&&!shut(a,d,i)&&a.sk[d]>=e[2]-15}
+function elState(a,d,i){return knows(a,d,i)?'ok':a.lern&&a.lern.d===d&&a.lern.i===i?'cur':shut(a,d,i)?'x':canLearn(a,d,i)?'can':'lock'}
+const lprog=(a,d,i)=>Math.min(99,Math.round((a.lp||{})[d+i]||0));
+function learn(a,d,i,rep){
+ a.kn[d].push(i);delete (a.lp||{})[d+i];if(a.lern&&a.lern.d===d&&a.lern.i===i)a.lern=null;
+ const e=ELEM[d][i];if(!rep)return;
+ rep.push(`${a.n} hat «${e[0]}» gelernt (${DIS[d]}).`);
+ const other=ELEM[d].filter(x=>x[3]===e[3]&&x[4]&&x[4]!==e[4]);
+ if(e[4]&&other.length)rep.push(`Damit hat sich ${a.n} für den Ast ${e[4]} entschieden. ${other.map(x=>'«'+x[0]+'»').join(' und ')} und alles darauf bleiben zu.`);
+}
+// Bei der Entstehung: was das Können schon hergibt, ist gelernt (an Entscheidungen zufällig)
+function autoKn(a){
+ a.kn={};a.lp={};a.lern=null;
+ for(const d in ELEM){a.kn[d]=[0];for(;;){const c=ELEM[d].map((e,i)=>i).filter(i=>canLearn(a,d,i)&&a.sk[d]>=ELEM[d][i][2]);if(!c.length)break;learn(a,d,pick(c))}}
+ return a;
+}
+// Nächstes Lernziel in einer Disziplin, wenn keines gewählt ist (Entscheidungen trifft der Verein selbst)
+function nextGoal(a,d,rep){
+ const c=ELEM[d].map((e,i)=>i).filter(i=>canLearn(a,d,i));
+ const free=c.filter(i=>!ELEM[d][i][4]).sort((x,y)=>ELEM[d][x][2]-ELEM[d][y][2]);
+ if(free.length){a.lern={d,i:free[0]};return}
+ const dec=c.filter(i=>ELEM[d][i][4]),key=d+dec.join('-');
+ if(dec.length&&a.ask!==key){a.ask=key;rep.push(`${a.n} steht im Lernbaum (${DIS[d]}) vor einer Entscheidung: ${dec.map(i=>`«${ELEM[d][i][0]}» (Ast ${ELEM[d][i][4]})`).join(' oder ')}. Im Kader unter «Lernbaum» wählen.`)}
+}
 const ideal=a=>Math.round((a.h+45)/5)*5;
 
 function newGame(){
- S={v:2,gen:S&&S.gen,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Gönnerverein Matte',pw:90,left:18,own:true}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
+ S={v:2,gen:S&&S.gen,fresh:true,season:1,week:1,money:6000,prestige:8,club:'RRV Schulhaus Matte',nid:1,wheels:[],athletes:[],slots:2,coaches:[],sponsors:[{n:'Gönnerverein Matte',pw:90,left:18,own:true}],offers:{sp:[],co:[]},plan:{},reg:{},res:{},log:[],hist:[],neg:0,blocked:-1,hosted:0,champ:0,over:false,schnupper:false,events:[]};
  S.coaches.push({id:S.nid++,n:nm(),lv:1,foc:'all',sal:0});
  [[190,1,72],[205,1,86],[220,1,64]].forEach(([z,q,c])=>S.wheels.push({id:S.nid++,size:z,q,cond:c}));
  [11,13,14,16,23].forEach((age,i)=>S.athletes.push(mkAth(age,i===4?.35:.1)));
@@ -545,11 +595,16 @@ function trainWeek(rep){
    const cb=coachB(d),mf=.75+a.mor/200,ff=a.fit<30?.6:1;
    if(d==='kond'){a.aus=clamp(a.aus+2.6*cb*mf);a.ten=clamp(a.ten+.7*cb);a.fit-=4}
    else{
-    const before=ELEM[d].filter((e,i)=>a.sk[d]>=e[2]).length;
     a.sk[d]=clamp(a.sk[d]+2.4*cb*a.tal*mf*ff*(1-st*.12)*Math.max(.25,1-a.sk[d]/125));
     a.ten=clamp(a.ten+.35*cb);a.nerv=clamp(a.nerv+.15);
-    const now=ELEM[d].filter((e,i)=>a.sk[d]>=e[2]);
-    if(now.length>before)rep.push(`${a.n} beherrscht jetzt «${now[now.length-1][0]}» (${DIS[d]}).`);
+    // Lernziel in dieser Disziplin voranbringen
+    if(!a.lern||!canLearn(a,a.lern.d,a.lern.i))a.lern=null;
+    if(!a.lern)nextGoal(a,d,rep);
+    if(a.lern&&a.lern.d===d){
+     const i=a.lern.i,e=ELEM[d][i];a.lp=a.lp||{};
+     a.lp[d+i]=(a.lp[d+i]||0)+22*cb*a.tal*mf*ff*(a.sk[d]>=e[2]?1:.55);
+     if(a.lp[d+i]>=100){learn(a,d,i,rep);nextGoal(a,d,rep)}
+    }
    }
    a.fit=clamp(a.fit-11);
    if(w&&d!=='kond')w.cond=Math.max(0,w.cond-((4-w.q)*.4+.3)); // Verschleiss pro Einheit am Rad
@@ -591,29 +646,73 @@ function nextEvent(){
  modal(`<h2>${curEv[0]}</h2><p>${curEv[1]}</p><div class="btns">${curEv[2].map((c,i)=>`<button class="${i?'':'blue'}" data-act="ev" data-i="${i}" ${c[2]?'disabled':''}>${c[0]}</button>`).join('')}</div>`);
 }
 
-async function nextWeek(){
- if(S.over){gameOver();return}
- if(!$('#modal').hidden||busy)return;
+// Gemeinsame Uhr: Eine Woche dauert für alle eine Minute. Wer zurückliegt, holt automatisch auf.
+const clk={season:1,week:1,end:0,fails:0};
+async function clockSync(){
+ const r=await api('clock');
+ if(!r.ok){if(++clk.fails>=3&&NET.on){NET.on=false;netBadge()}return false}
+ clk.fails=0;if(!NET.on){NET.on=true}
+ clockSet(r);return true;
+}
+function clockSet(r){
+ if(!r||!r.clock)return;
+ Object.assign(clk,{season:r.clock.season,week:r.clock.week,end:Date.now()+(r.clock.at+r.clock.len-r.now)});
+ if(typeof r.online==='number')NET.online=r.online;netBadge();
+}
+const behind=()=>(clk.season-S.season)*SEASON+(clk.week-S.week);
+function clockShow(){
+ const s=Math.max(0,Math.ceil((clk.end-Date.now())/1000)),el=$('#hTick');if(!el)return;
+ const c=compNow(),wait=live||busy;
+ $('#hTickL').textContent=!NET.on?'Uhr':behind()>0?'Aufholen':c&&regOk(c).length?'Wettkampf in':'Nächste Woche in';
+ el.textContent=!NET.on?'offline':behind()>0?`${behind()} W.`:`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+ el.parentNode.classList.toggle('soon',NET.on&&!wait&&s<=10&&behind()<=0);
+}
+// Rückstand abarbeiten: neue Vereine springen direkt in die laufende Woche, sonst Woche für Woche
+async function catchUp(){
+ if(!NET.on||busy||live||S.over||!clk.end)return;
+ let n=behind();if(n<=0)return;
+ if(S.fresh||n>SEASON*2){
+  S.season=clk.season;S.week=clk.week;S.fresh=false;
+  for(const k in S.reg)if(!k.startsWith(S.season+'-'))delete S.reg[k];
+  save();render();return;
+ }
+ busy=true;
+ try{while(behind()>1&&!S.over)await advanceWeek(false);}finally{busy=false}
+ if(behind()===1&&!S.over)await advanceWeek(true);
+}
+// Eine Woche abschliessen. Fällt ein Wettkampf in diese Woche, wird er jetzt geturnt (live oder im Schnelldurchlauf).
+async function advanceWeek(show){
  m0=S.money;wrep=[];
  const c=compNow();
- // Ohne Serververbindung geht es nicht weiter
- busy=true;$('#next').disabled=true;
- const mk=await api('market');
- busy=false;$('#next').disabled=false;
- if(!mk.ok){NET.on=false;netBadge();offlineModal();return}
- setMarket(mk);
  if(c){
-  busy=true;$('#next').disabled=true;await compLobby(c,regOk(c));busy=false;$('#next').disabled=false;return;
+  const reg=regOk(c);
+  if(!reg.length){
+   wrep.push(`${c.n} (${dn(c)}): Der Verein hat niemanden gemeldet.`);
+   api('results',{early:true,id:c.id,cn:c.n,season:S.season,week:S.week,club:S.club,entries:[]});
+  }else if(show){startLive(c,reg,[],Math.max(0,(NET.online||1)-1));return}
+  else{
+   const rr=await api(`results?id=${c.id}&season=${S.season}`);
+   const R=runComp(c,reg,rr.ok?(rr.entries||[]).filter(e=>!e.me):[],0);
+   R.post=early=>api('results',{early,id:c.id,cn:c.n,rank:Math.min(...R.ours.map(o=>o.rank||99)),season:S.season,week:S.week,club:S.club,entries:R.ours.map(o=>({n:o.name,t:o.total}))});
+   applyComp(R);R.post(false);
+  }
  }
  endWeek();
 }
+setInterval(()=>{
+ if(!S)return;clockShow();
+ const due=clk.end&&Date.now()>=clk.end-300;
+ clk.t=(clk.t||0)+1;
+ if(NET.pid&&(due||clk.t%5===0))clockSync().then(ok=>{if(ok)catchUp();clockShow()});
+},1000);
+
 const MOR_GO=25; // unter dieser Moral droht ein Vereinswechsel
 function removeAth(a){S.athletes=S.athletes.filter(x=>x!==a);delete S.plan[a.id];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==a.id)}
 // Athlet von einem anderen Verein: nur bekannte Felder übernehmen, Werte begrenzen
 function cleanAth(x){
  const n=(v,a=0,b=100)=>clamp(+v||0,a,b),sk=x&&x.sk||{};
- return {id:S.nid++,n:String(x&&x.n||'Unbekannt').slice(0,40),age:Math.round(n(x.age,8,40)),h:n(x.h,110,210),gr:n(x.gr,0,8),tal:n(x.tal,.5,2),
-  sk:{gerade:n(sk.gerade),spirale:n(sk.spirale),sprung:n(sk.sprung)},ten:n(x.ten),nerv:n(x.nerv),aus:n(x.aus),fit:70,mor:60,wid:null,inj:0,starts:Math.round(n(x.starts,0,999)),best:n(x.best,0,40),seasons:0};
+ return autoKn({id:S.nid++,n:String(x&&x.n||'Unbekannt').slice(0,40),age:Math.round(n(x.age,8,40)),h:n(x.h,110,210),gr:n(x.gr,0,8),tal:n(x.tal,.5,2),
+  sk:{gerade:n(sk.gerade),spirale:n(sk.spirale),sprung:n(sk.sprung)},ten:n(x.ten),nerv:n(x.nerv),aus:n(x.aus),fit:70,mor:60,wid:null,inj:0,starts:Math.round(n(x.starts,0,999)),best:n(x.best,0,40),seasons:0});
 }
 // gemeldete Starts mit vollständiger Kür (im Mehrkampf in allen Disziplinen)
 const regOk=c=>(S.reg[keyOf(c)]||[]).filter(e=>{const a=ath(e.aid);return a&&!a.inj&&dsOf(c).every(d=>(e.el[d]||[]).length)});
@@ -685,8 +784,7 @@ function render(){
  $('#hPhase').textContent=c?`Saison ${S.season}, Wettkampfwoche`:`Saison ${S.season}, Planungsphase`;
  $('#hMoney').textContent=chf(S.money);$('#hMoney').className=S.money<0?'neg':'';
  $('#hPres').textContent=Math.round(S.prestige);$('#hPresBar').style.width=clamp(S.prestige)+'%';$('#hPresL').dataset.tip=TIP.pres;
- const reg=c?regOk(c):[];
- $('#next').textContent=reg.length?'Wettkampf turnen':'Nächste Woche';
+ clockShow();
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  $('#view').innerHTML=({uebersicht:rOver,kader:rKader,geraete:rGeraete,wettkaempfe:rComp,verein:rVerein,liga:rLiga}[tab]||rOver)();
 }
@@ -711,7 +809,24 @@ function rOver(){
  <h2>Wochenbericht</h2><div class="log">${S.log.map(l=>`<article><h3>${String(l.w).replace(" · ",", ")}</h3><ul>${l.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></article>`).join('')}</div>`;
 }
 function stat(k,l,v,inv){const c=k==='fit'||k==='mor'?(v<30?'bad':v<50?'warn':'good'):'';return `<div class="st"><span>${tip(k,l)}</span>${bar(v,c)}<b>${Math.round(v)}</b></div>`}
-function chip(a,d,i){const [n,dv,r]=ELEM[d][i],s=elState(a,d,i),p=s==='wip'?Math.round((a.sk[d]-(r-15))/15*100):0;return `<span class="chip ${s}" ${s==='wip'?`style="--p:${p}%"`:''} tabindex="0" data-tip="${esc(`${n}: D ${dv.toFixed(1)}, benötigt ${DIS[d]} ${r}. ${s==='ok'?'Beherrscht.':s==='wip'?`Im Aufbau (${p} %), in der Kür riskant.`:'Noch gesperrt.'}`)}">${n}</span>`}
+function chip(a,d,i){
+ const [n,dv,r,,ast]=ELEM[d][i],s=elState(a,d,i),p=lprog(a,d,i);
+ const t=`${n}: D ${dv.toFixed(1)}, ab ${DIS[d]} ${r}${ast?`, Ast ${ast}`:''}. ${s==='ok'?'Gelernt.':s==='cur'?`Wird gelernt (${p} %).`:s==='can'?(p?`Angefangen (${p} %). `:'')+'Kann als Lernziel gewählt werden.':s==='x'?'Durch eine Entscheidung ausgeschlossen.':'Erst lernbar, wenn der Vorgänger sitzt und die Stufe fast erreicht ist.'}`;
+ const st=s==='cur'||p?`style="--p:${p}%"`:'';
+ if(s==='can')return `<button class="chip can" ${st} data-act="learn" data-a="${a.id}" data-d="${d}" data-i="${i}" data-tip="${esc(t)}">${n}${ast?` <small>${ast}</small>`:''}</button>`;
+ return `<span class="chip ${s}" ${st} tabindex="0" data-tip="${esc(t)}">${n}${ast?` <small>${ast}</small>`:''}</span>`;
+}
+// Lernbaum einer Disziplin als verschachtelte Liste; Äste unter einem Element sind eine Entscheidung
+function treeD(a,d,i=0){
+ const ch=ELEM[d].map((e,k)=>k).filter(k=>ELEM[d][k][3]===i),dec=ch.filter(k=>ELEM[d][k][4]);
+ return `<li>${chip(a,d,i)}${ch.length?`${dec.length>1?`<p class="meta dec">Entscheidung: ${dec.map(k=>ELEM[d][k][4]).join(' oder ')}</p>`:''}<ul>${ch.map(k=>treeD(a,d,k)).join('')}</ul>`:''}</li>`;
+}
+function treeModal(a){
+ const g=a.lern?`Lernziel: <b>${ELEM[a.lern.d][a.lern.i][0]}</b> (${DIS[a.lern.d]}, ${lprog(a,a.lern.d,a.lern.i)} %). Fortschritt gibt es nur in Trainings dieser Disziplin.`:'Kein Lernziel gewählt. Im nächsten Training wählt der Trainer das einfachste freie Element; Entscheidungen bleiben dir überlassen.';
+ modal(`<h2>Lernbaum: ${esc(a.n)}</h2><p>${g}</p><p class="meta">Wähle ein helles Element als Lernziel. Wo der Baum sich in Äste teilt, schliesst das erste gelernte Element die anderen Äste aus.</p>
+ <div class="ltree">${Object.keys(DIS).map(d=>`<section><h3>${DIS[d]} <span class="meta">${Math.round(a.sk[d])}</span></h3><ul>${treeD(a,d)}</ul></section>`).join('')}</div>
+ <div class="btns"><button class="pri" data-act="close">Fertig</button></div>`);
+}
 function rKader(){
  const cap=capacity(),cnt=Array(S.slots).fill(0);
  S.athletes.forEach(a=>{if(a.inj)return;(S.plan[a.id]||[]).forEach((d,i)=>{if(d&&d!=='massage'&&i<S.slots)cnt[i]++})});
@@ -727,7 +842,9 @@ function athCard(a){
  <label class="meta">Rad <select data-ch="wheel" data-a="${a.id}"><option value="">kein Rad</option>${S.wheels.map(w=>`<option value="${w.id}" ${w.id===a.wid?'selected':''}>${w.size} cm, ${QN[w.q-1]}, ${Math.round(w.cond)} %</option>`).join('')}</select></label>
  <p class="fit">${tip('size','Passform')}: <b class="${f.st?'bad':'ok'}">${f.txt}</b> <span class="meta">(ideal ${ideal(a)} cm)</span></p>
  <div class="stats">${stat('gerade','Gerade',a.sk.gerade)}${stat('spirale','Spirale',a.sk.spirale)}${stat('sprung','Sprung',a.sk.sprung)}${stat('ten','Körperspannung',a.ten)}${stat('nerv','Nervenstärke',a.nerv)}${stat('aus','Ausdauer',a.aus)}${stat('fit','Frische',a.fit)}${stat('mor','Moral',a.mor)}</div>
- <div class="tree">${Object.keys(DIS).map(d=>`<div><b>${DIS[d]}</b>${ELEM[d].map((e,i)=>chip(a,d,i)).join('')}</div>`).join('')}</div>
+ <div class="tree">${Object.keys(DIS).map(d=>`<div><b>${DIS[d]}</b>${ELEM[d].map((e,i)=>i).filter(i=>knows(a,d,i)||elState(a,d,i)==='cur').map(i=>chip(a,d,i)).join('')}</div>`).join('')}</div>
+ <p class="meta">${a.lern?`Lernt: ${ELEM[a.lern.d][a.lern.i][0]} (${lprog(a,a.lern.d,a.lern.i)} %)`:'Kein Lernziel'}</p>
+ <button class="sm" data-act="tree" data-a="${a.id}">Lernbaum</button>
  <button class="sm" data-act="kick" data-a="${a.id}">Austritt</button></article>`;
 }
 const repCost=w=>Math.round((100-w.cond)*7*(.8+w.q*.2)/10)*10;
@@ -761,12 +878,12 @@ function rEditor(c){
  const boxes=reg.map((e,j)=>{const a=ath(e.aid);if(!a)return '';
   let tD=0,tE=0,tF=0,tX=0;
   const parts=ds.map(d=>{const el=e.el[d]||[];
-   const chips=ELEM[d].map((x,i)=>{const s=elState(a,d,i),on=el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-d="${d}" data-i="${i}" aria-pressed="${on>=0}" ${s==='lock'?'disabled':''}>${on>=0?`<span class="o">${on+1}</span>`:''}${x[0]}<small>D ${(x[1]*(e.tac==='risk'?1.1:1)).toFixed(2)}, Sturz ${Math.round(fallP(a,d,i,e.tac,c.lv)*100)} %${s==='wip'?', im Aufbau':''}</small></button>`}).join('');
+   const chips=ELEM[d].map((x,i)=>{if(!knows(a,d,i))return '';const on=el.indexOf(i);return `<button class="elb" data-act="el" data-k="${k}" data-j="${j}" data-d="${d}" data-i="${i}" aria-pressed="${on>=0}">${on>=0?`<span class="o">${on+1}</span>`:''}${x[0]}<small>D ${(x[1]*(e.tac==='risk'?1.1:1)).toFixed(2)}, Sturz ${Math.round(fallP(a,d,i,e.tac,c.lv)*100)} %</small></button>`}).join('');
    const D=el.reduce((t,i)=>t+ELEM[d][i][1]*(e.tac==='risk'?1.1:1),0),E=estE(a,d,el,e.tac);
    const ps=el.map(i=>fallP(a,d,i,e.tac,c.lv)),ef=ps.reduce((t,p)=>t+p,0);
    const exp=el.length?D-el.reduce((t,i,n)=>t+ps[n]*ELEM[d][i][1]*.5,0)+E-ef*1.3:0;
    tD+=D;tE+=E;tF+=ef;tX+=exp;
-   return `${mk?`<h3 class="dh">${DIS[d]} <span class="meta">${Math.round(a.sk[d])}${el.length?`, erwartet ≈ ${f2(exp)}`:', <span class="bad">noch keine Elemente</span>'}</span></h3>`:''}<div class="elc">${chips}</div><p class="meta">Max. ${KMAX[d]} ${d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge.</p>`}).join('');
+   return `${mk?`<h3 class="dh">${DIS[d]} <span class="meta">${Math.round(a.sk[d])}${el.length?`, erwartet ≈ ${f2(exp)}`:', <span class="bad">noch keine Elemente</span>'}</span></h3>`:''}<div class="elc">${chips}</div><p class="meta">Max. ${KMAX[d]} ${d==='sprung'?'Sprünge':'Elemente'}, Reihenfolge = Klickfolge. Zur Auswahl stehen nur gelernte Elemente; neue kommen über den Lernbaum im Kader dazu.</p>`}).join('');
   return `<div class="starter"><div class="shead"><div><h3>${esc(a.n)}</h3><span class="meta">${ds.map(d=>`${DIS[d]} ${Math.round(a.sk[d])}`).join(', ')}, Nerven ${Math.round(a.nerv)}, Frische ${Math.round(a.fit)}, Rad ${fitInfo(a).txt}</span></div><button class="sm" data-act="unreg" data-k="${k}" data-j="${j}">Entfernen</button></div>
   <div class="seg"><button data-act="tac" data-k="${k}" data-j="${j}" data-t="safe" aria-pressed="${e.tac==='safe'}">${tip('safe','Sicher durchturnen')}</button><button data-act="tac" data-k="${k}" data-j="${j}" data-t="risk" aria-pressed="${e.tac==='risk'}">${tip('risk','Volles Risiko')}</button></div>
   ${parts}<p class="meta">Gegen Ende einer Kür sinkt die Ausdauer${mk?', und jede weitere Disziplin startet etwas müder':''}.</p>
@@ -801,44 +918,6 @@ function rVerein(){
 }
 
 function modal(h){$('#mbox').innerHTML=h;$('#modal').hidden=false;const f=$('#mbox button');if(f)f.focus()}
-// Gemeinsamer Start: Bereit melden und warten, bis alle Vereine online bereit sind (höchstens 3 Minuten)
-let lobby=null;
-async function compLobby(c,reg){
- const go=reg.length>0;
- const r=await api('compready',{id:c.id,season:S.season,week:S.week,ready:true,skip:!go,status:netStatus()});
- if(!r.ok){NET.on=false;netBadge();offlineModal();return}
- if(!go){wrep.push(`${c.n} (${dn(c)}): Der Verein hat niemanden gemeldet.`);endWeek();return}
- if(r.started&&r.mine!=='go'){
-  // Zu spät: der gemeinsame Start ist vorbei, die Resultate der anderen stehen fest
-  const rr=await api(`results?id=${c.id}&season=${S.season}`);
-  startLive(c,reg,rr.ok?(rr.entries||[]).filter(e=>!e.me):[],0);return}
- if(r.started){startLive(c,reg,[],r.others||0);return}
- lobby={c,reg,end:Date.now()+(r.first+r.limit-r.now)};
- modal(`<h2>${esc(c.n)}: ${dn(c)}</h2><p>Alle Vereine turnen diesen Wettkampf gleichzeitig. Er startet, sobald alle Vereine online bereit sind, spätestens in <b id="lbt"></b>.</p>
- <h3 class="mt">Bereit</h3><ul class="plain" id="lbr"></ul><h3 class="mt">Warten auf</h3><ul class="plain" id="lbw"></ul>
- <div class="btns"><button data-act="lobby-back">Zurück zur Planung</button></div>`);
- lobbyShow(r);lobbyTick();
-}
-function lobbyShow(r){
- if(!lobby)return;
- if(r.started){const L=lobby;lobby=null;clearTimeout(L.t);startLive(L.c,L.reg,[],r.others||0);return}
- lobby.end=Date.now()+(r.first+r.limit-r.now);
- const li=x=>`<li>${esc(x.club)}${x.week?`, Saison ${x.season}, Woche ${x.week}`:''}</li>`;
- $('#lbr').innerHTML='<li class="r">Dein Verein</li>'+r.ready.map(li).join('');
- $('#lbw').innerHTML=r.waiting.length?r.waiting.map(li).join(''):'<li>Niemand mehr, gleich geht es los.</li>';
-}
-function lobbyTick(){
- if(!lobby)return;
- if($('#modal').hidden||!$('#lbt')){lobbyBack();return}
- const s=Math.max(0,Math.ceil((lobby.end-Date.now())/1000));$('#lbt').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
- lobby.n=(lobby.n||0)+1;
- if(lobby.n%3===1)api(`compsync?id=${lobby.c.id}&season=${S.season}`).then(r=>{if(r.ok)lobbyShow(r)});
- lobby.t=setTimeout(lobbyTick,1000);
-}
-function lobbyBack(){
- if(!lobby)return;const L=lobby;lobby=null;clearTimeout(L.t);
- api('compready',{id:L.c.id,season:S.season,week:S.week,ready:false});
-}
 function closeModal(){$('#modal').hidden=true;$('#mbox').innerHTML='';nextEvent()}
 
 function startLive(c,reg,gh,others=0){
@@ -887,8 +966,7 @@ function migrate(s){
 }
 
 document.addEventListener('click',ev=>{
- const t=ev.target.closest('[data-tab],[data-act],#next');if(!t)return;
- if(t.id==='next'){nextWeek();return}
+ const t=ev.target.closest('[data-tab],[data-act]');if(!t)return;
  if(t.dataset.tab){tab=t.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();if(tab==='verein')refreshMarket();if(tab==='liga')refreshLeague();return}
  const A=t.dataset.act,d=t.dataset;let rr=true;
  const reg=d.k?(S.reg[d.k]||(S.reg[d.k]=[])):null;
@@ -899,8 +977,9 @@ document.addEventListener('click',ev=>{
  case 'ev':{const ch=curEv[2][+d.i];if(ch[2])return;ch[1]();S.events.shift();if(wrep.length){S.log[0]&&S.log[0].items.push(...wrep);wrep=[]}save();render();closeModal();return}
  case 'skip':skipLive();return;
  case 'live-done':{const R=live.R;live=null;clearTimeout(timer);applyComp(R);
-  R.post(false);$('#modal').hidden=true;endWeek();return}
- case 'lobby-back':lobbyBack();$('#modal').hidden=true;$('#mbox').innerHTML='';return;
+  R.post(false);$('#modal').hidden=true;endWeek();setTimeout(catchUp,0);return}
+ case 'tree':treeModal(ath(+d.a));return;
+ case 'learn':{const a=ath(+d.a),dd=d.d,i=+d.i;if(a&&canLearn(a,dd,i))a.lern={d:dd,i};save();render();treeModal(a);return}
  case 'kick':modal(`<h2>Austritt</h2><p>Soll ${esc(ath(+d.a).n)} den Verein verlassen? Das lässt sich nicht rückgängig machen.</p><div class="btns"><button class="pri" data-act="kick-go" data-a="${d.a}">Ja, austreten</button><button data-act="close">Abbrechen</button></div>`);return;
  case 'kick-go':S.athletes=S.athletes.filter(a=>a.id!==+d.a);delete S.plan[d.a];for(const k in S.reg)S.reg[k]=S.reg[k].filter(e=>e.aid!==+d.a);$('#modal').hidden=true;break;
  case 'close':closeModal();return;
